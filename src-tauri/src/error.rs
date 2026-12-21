@@ -38,6 +38,12 @@ pub enum AppError {
     #[error("Crypto error: {0}")]
     Crypto(String),
 
+    #[error("{key}: {values}")]
+    Localized {
+        key: &'static str,
+        values: serde_json::Value,
+    },
+
     #[error("I/O error: {0}")]
     Io(String),
 }
@@ -59,6 +65,13 @@ impl serde::Serialize for AppError {
     where
         S: serde::ser::Serializer,
     {
+        if let Self::Localized { key, values } = self {
+            use serde::ser::SerializeStruct;
+            let mut message = serializer.serialize_struct("LocalizedError", 2)?;
+            message.serialize_field("key", key)?;
+            message.serialize_field("values", values)?;
+            return message.end();
+        }
         serializer.serialize_str(&self.to_string())
     }
 }

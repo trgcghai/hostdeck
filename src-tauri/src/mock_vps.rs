@@ -498,6 +498,9 @@ udp   UNCONN 0      0      0.0.0.0:51820       0.0.0.0:*         users:((\"wireg
         }
 
         // --- Phase 3 Batched Probes & Actions ---
+        if trimmed.contains("echo PODMAN_NOT_INSTALLED") {
+            return ("PODMAN_NOT_INSTALLED\n".into(), 0);
+        }
         if trimmed.contains("DOCKER_NOT_INSTALLED") && trimmed.contains("===CONTAINERS===") {
             let sys = self.sys.lock().unwrap_or_else(|e| e.into_inner());
             let mut out = String::from("===VER===\n27.3.1\n===COMPOSE_VER===\n2.30.3\n===CONTAINERS===\n");
@@ -1821,8 +1824,8 @@ impl server::Handler for MockSshSessionHandler {
         if !out.is_empty() {
             session.data(channel, out.into_bytes())?;
         }
-        session.exit_status_request(channel, exit_code)?;
         session.eof(channel)?;
+        session.exit_status_request(channel, exit_code)?;
         session.close(channel)?;
         self.channels.remove(&channel);
         Ok(())
