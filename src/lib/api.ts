@@ -314,6 +314,43 @@ export const api = {
       { serverId, stackName, configFile, action }
     ),
 
+  podmanOverview: (serverId: string) =>
+    invoke<DockerOverview>("podman_overview", { serverId }),
+  podmanContainerAction: (
+    serverId: string,
+    containerId: string,
+    action: "start" | "stop" | "restart" | "remove"
+  ) => invoke<string>("podman_container_action", { serverId, containerId, action }),
+  podmanContainerLogs: (serverId: string, containerId: string, tail = 120) =>
+    invoke<string>("podman_container_logs", { serverId, containerId, tail }),
+  podmanPullImage: (serverId: string, image: string) =>
+    invoke<{ stdout: string; stderr: string; exitCode: number }>(
+      "podman_pull_image",
+      { serverId, image }
+    ),
+  podmanRemoveImage: (serverId: string, imageId: string) =>
+    invoke<string>("podman_remove_image", { serverId, imageId }),
+  podmanPruneSystem: (serverId: string) =>
+    invoke<{ stdout: string; stderr: string; exitCode: number }>(
+      "podman_prune_system",
+      { serverId }
+    ),
+  podmanDeployCompose: (serverId: string, input: DeployComposeInput) =>
+    invoke<{ stdout: string; stderr: string; exitCode: number }>(
+      "podman_deploy_compose",
+      { serverId, input }
+    ),
+  podmanComposeAction: (
+    serverId: string,
+    stackName: string,
+    configFile: string,
+    action: "up" | "down" | "restart" | "pull_up"
+  ) =>
+    invoke<{ stdout: string; stderr: string; exitCode: number }>(
+      "podman_compose_action",
+      { serverId, stackName, configFile, action }
+    ),
+
   // Phase 3: Nginx Reverse Proxy & SSL
   proxyOverview: (serverId: string) =>
     invoke<ProxyOverview>("proxy_overview", { serverId }),

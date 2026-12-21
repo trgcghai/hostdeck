@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Loader2,
@@ -52,8 +53,8 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
   ) => {
     if (action === "stop") {
       const ok = await askConfirm({
-        title: lang === "vi" ? `Dừng app PM2 "${proc.name}"?` : `Stop PM2 app "${proc.name}"?`,
-        confirmLabel: lang === "vi" ? "Dừng" : "Stop",
+        title: translate(lang, "pm2.stopPm2AppName", { name: proc.name }),
+        confirmLabel: translate(lang, "containers.action.stop"),
         danger: true,
       });
       if (!ok) return;
@@ -88,7 +89,7 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
     return (
       <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted">
         <Loader2 className="size-4 animate-spin text-primary" />
-        <span>{lang === "vi" ? "Đang tải PM2..." : "Loading PM2..."}</span>
+        <span>{translate(lang, "pm2.loadingPm2")}</span>
       </div>
     );
   }
@@ -98,12 +99,10 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
         <Zap className="size-7 text-muted" />
         <p className="text-sm font-medium text-foreground">
-          {lang === "vi" ? `PM2 chưa cài trên ${serverName}` : `PM2 is not installed on ${serverName}`}
+          {translate(lang, "pm2.pm2IsNotInstalledOnServername", { serverName })}
         </p>
         <p className="text-xs text-muted">
-          {lang === "vi"
-            ? "Có thể cài nhanh bằng Công thức 1 chạm trong mục Cron & Gói."
-            : "Install quickly via 1-Click Playbooks in Cron & Pkg."}
+          {translate(lang, "pm2.installQuicklyVia1ClickPlaybooksInCron")}
         </p>
       </div>
     );
@@ -118,7 +117,7 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
           <StatusBadge tone="primary">PM2 {overview?.version || ""}</StatusBadge>
           <span className="text-xs text-muted">
             {procs.filter((p) => p.status === "online").length}/{procs.length}{" "}
-            {lang === "vi" ? "đang chạy" : "online"}
+            {translate(lang, "pm2.online")}
           </span>
         </div>
         <button
@@ -128,7 +127,7 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
           className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
         >
           <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>{lang === "vi" ? "Làm mới" : "Refresh"}</span>
+          <span>{translate(lang, "sftp.sync")}</span>
         </button>
       </div>
 
@@ -137,21 +136,21 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
           <thead className="border-b border-border text-[11px] text-muted">
             <tr>
               <th className="py-2.5 pl-4 text-left font-medium">ID</th>
-              <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Ứng dụng" : "App"}</th>
-              <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Trạng thái" : "Status"}</th>
+              <th className="py-2.5 text-left font-medium">{translate(lang, "pm2.app")}</th>
+              <th className="py-2.5 text-left font-medium">{translate(lang, "fw.status")}</th>
               <th className="py-2.5 text-left font-medium">Mode</th>
               <th className="py-2.5 text-right font-medium">CPU</th>
               <th className="py-2.5 text-right font-medium">RAM</th>
               <th className="py-2.5 text-right font-medium">Uptime</th>
               <th className="py-2.5 text-right font-medium">Restarts</th>
-              <th className="py-2.5 pr-4 text-right font-medium">{lang === "vi" ? "Thao tác" : "Actions"}</th>
+              <th className="py-2.5 pr-4 text-right font-medium">{translate(lang, "containers.actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {procs.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-10 text-center text-muted">
-                  {lang === "vi" ? "Chưa có tiến trình PM2 nào." : "No PM2 processes found."}
+                  {translate(lang, "pm2.noPm2ProcessesFound")}
                 </td>
               </tr>
             ) : (
@@ -213,7 +212,7 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
                         {online ? (
                           <button
                             type="button"
-                            title={lang === "vi" ? "Dừng" : "Stop"}
+                            title={translate(lang, "containers.action.stop")}
                             disabled={busyKey !== null}
                             onClick={() => void handleAction(p, "stop")}
                             className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-danger-bg hover:text-danger"
@@ -223,7 +222,7 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
                         ) : (
                           <button
                             type="button"
-                            title={lang === "vi" ? "Chạy" : "Start"}
+                            title={translate(lang, "containers.action.start")}
                             disabled={busyKey !== null}
                             onClick={() => void handleAction(p, "start")}
                             className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-success hover:bg-success-bg"

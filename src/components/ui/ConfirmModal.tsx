@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect } from "react";
 import { useAppStore } from "../../stores/appStore";
 
@@ -37,7 +38,7 @@ export const ConfirmModal: React.FC = () => {
             onClick={() => resolveConfirm(false)}
             className="np-btn inline-flex h-8 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-medium"
           >
-            {lang === "vi" ? "Hủy" : "Cancel"}
+            {translate(lang, "common.cancel")}
           </button>
           <button
             type="button"
@@ -48,7 +49,7 @@ export const ConfirmModal: React.FC = () => {
                 : "bg-primary text-primary-foreground hover:bg-primary-hover"
             }`}
           >
-            {confirmDialog.confirmLabel || (lang === "vi" ? "Xác nhận" : "Confirm")}
+            {confirmDialog.confirmLabel || (translate(lang, "confirmModal.confirm"))}
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Radar,
@@ -125,16 +126,12 @@ export const PortsView: React.FC = () => {
         <div className="max-w-sm rounded-xl border border-border bg-surface p-7">
           <Radar className="mx-auto mb-3 size-8 text-muted" />
           <h3 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Cổng & Tunnel" : "Ports & Tunnels"}
+            {translate(lang, "sec.ports")}
           </h3>
           <p className="mt-1 text-xs text-muted">
             {server
-              ? lang === "vi"
-                ? `${server.name} đang offline.`
-                : `${server.name} is offline.`
-              : lang === "vi"
-                ? "Chọn một VPS bên trái."
-                : "Select a server on the left."}
+              ? translate(lang, "diagnostics.nameIsOffline", { name: server.name })
+              : translate(lang, "common.selectServer")}
           </p>
           {server && (
             <button
@@ -144,7 +141,7 @@ export const PortsView: React.FC = () => {
               className="np-btn-primary mt-4 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
             >
               {connecting ? <Loader2 className="size-3.5 animate-spin" /> : <Plug className="size-3.5" />}
-              <span>{lang === "vi" ? "Kết nối" : "Connect"}</span>
+              <span>{translate(lang, "common.connectSsh")}</span>
             </button>
           )}
         </div>
@@ -165,7 +162,7 @@ export const PortsView: React.FC = () => {
               }`}
             >
               <Radar className="size-3.5" />
-              <span>{lang === "vi" ? "Cổng đang mở" : "Listening Ports"}</span>
+              <span>{translate(lang, "ports.listeningPorts")}</span>
             </button>
             <button
               type="button"
@@ -175,7 +172,7 @@ export const PortsView: React.FC = () => {
               }`}
             >
               <ArrowLeftRight className="size-3.5" />
-              <span>{lang === "vi" ? "SSH Tunnel (DB)" : "SSH Tunnels"}</span>
+              <span>{translate(lang, "ports.sshTunnels")}</span>
             </button>
           </div>
           <span className="text-xs text-muted">{server.name}</span>
@@ -188,7 +185,7 @@ export const PortsView: React.FC = () => {
             className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin text-muted" : ""}`} />
-            <span>{lang === "vi" ? "Quét lại" : "Rescan"}</span>
+            <span>{translate(lang, "ports.rescan")}</span>
           </button>
         )}
       </div>
@@ -201,7 +198,7 @@ export const PortsView: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-xl border border-border bg-surface p-3.5">
               <div className="text-[11px] text-muted">
-                {lang === "vi" ? "Tổng cổng mở" : "Listening"}
+                {translate(lang, "ports.listening")}
               </div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {counts.total}
@@ -209,7 +206,7 @@ export const PortsView: React.FC = () => {
             </div>
             <div className="rounded-xl border border-border bg-surface p-3.5">
               <div className="text-[11px] text-muted">
-                {lang === "vi" ? "Mở công khai (0.0.0.0)" : "Public (0.0.0.0)"}
+                {translate(lang, "ports.public0000")}
               </div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-warning">
                 {counts.publicCount}
@@ -217,7 +214,7 @@ export const PortsView: React.FC = () => {
             </div>
             <div className="rounded-xl border border-border bg-surface p-3.5">
               <div className="text-[11px] text-muted">
-                {lang === "vi" ? "Nội bộ (localhost)" : "Localhost"}
+                {translate(lang, "ports.localhost")}
               </div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-success">
                 {counts.localCount}
@@ -225,7 +222,7 @@ export const PortsView: React.FC = () => {
             </div>
             <div className="rounded-xl border border-border bg-surface p-3.5">
               <div className="text-[11px] text-muted">
-                {lang === "vi" ? "Đã chặn UFW" : "Blocked by UFW"}
+                {translate(lang, "ports.blockedByUfw")}
               </div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-primary">
                 {counts.blockedCount}
@@ -237,7 +234,7 @@ export const PortsView: React.FC = () => {
           <div className="seg-track inline-flex rounded-lg p-0.5 text-xs">
             {(
               [
-                ["all", `${lang === "vi" ? "Tất cả" : "All"} (${counts.total})`],
+                ["all", `${translate(lang, "proxy.all")} (${counts.total})`],
                 ["public", `Public (${counts.publicCount})`],
                 ["localhost", `Localhost (${counts.localCount})`],
               ] as const
@@ -260,13 +257,13 @@ export const PortsView: React.FC = () => {
             <table className="w-full text-xs">
               <thead className="border-b border-border text-[11px] text-muted">
                 <tr>
-                  <th className="py-2.5 pl-4 text-left font-medium">{lang === "vi" ? "Cổng" : "Port"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Giao thức" : "Proto"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Địa chỉ" : "Bind"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Phạm vi" : "Scope"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Tiến trình" : "Process"}</th>
+                  <th className="py-2.5 pl-4 text-left font-medium">{translate(lang, "ports.port")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "ports.proto")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "ports.bind")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "containers.scope")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "ports.process")}</th>
                   <th className="py-2.5 text-left font-medium">UFW</th>
-                  <th className="py-2.5 pr-4 text-right font-medium">{lang === "vi" ? "Thao tác" : "Action"}</th>
+                  <th className="py-2.5 pr-4 text-right font-medium">{translate(lang, "containers.action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -274,12 +271,8 @@ export const PortsView: React.FC = () => {
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-muted">
                       {loading
-                        ? lang === "vi"
-                          ? "Đang quét cổng..."
-                          : "Scanning..."
-                        : lang === "vi"
-                          ? "Không có cổng nào."
-                          : "No sockets found."}
+                        ? translate(lang, "ports.scanning")
+                        : translate(lang, "ports.noSocketsFound")}
                     </td>
                   </tr>
                 ) : (
@@ -315,17 +308,17 @@ export const PortsView: React.FC = () => {
                         <td className="py-2.5">
                           {p.firewallStatus === "allowed" ? (
                             <span className="inline-flex items-center gap-1 text-[11px] text-success">
-                              <ShieldCheck className="size-3.5" /> {lang === "vi" ? "Cho phép" : "Allowed"}
+                              <ShieldCheck className="size-3.5" /> {translate(lang, "ports.allowed")}
                             </span>
                           ) : p.firewallStatus === "blocked" ? (
                             <span className="inline-flex items-center gap-1 text-[11px] text-primary">
-                              <ShieldOff className="size-3.5" /> {lang === "vi" ? "Đã chặn" : "Blocked"}
+                              <ShieldOff className="size-3.5" /> {translate(lang, "ports.blocked")}
                             </span>
                           ) : p.firewallStatus === "local_only" ? (
-                            <span className="text-[11px] text-muted">{lang === "vi" ? "Nội bộ" : "Local"}</span>
+                            <span className="text-[11px] text-muted">{translate(lang, "ports.local")}</span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[11px] text-danger">
-                              <ShieldAlert className="size-3.5" /> {lang === "vi" ? "UFW tắt" : "UFW off"}
+                              <ShieldAlert className="size-3.5" /> {translate(lang, "ports.ufwOff")}
                             </span>
                           )}
                         </td>
@@ -339,7 +332,7 @@ export const PortsView: React.FC = () => {
                                   onClick={() => void handleQuickUfw(p, "allow")}
                                   className="cursor-pointer rounded-md bg-success-bg px-2 py-1 text-[11px] font-medium text-success"
                                 >
-                                  {lang === "vi" ? "Mở" : "Allow"}
+                                  {translate(lang, "ports.allow")}
                                 </button>
                               )}
                               {p.firewallStatus !== "blocked" && (
@@ -349,7 +342,7 @@ export const PortsView: React.FC = () => {
                                   onClick={() => void handleQuickUfw(p, "deny")}
                                   className="cursor-pointer rounded-md bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger"
                                 >
-                                  {lang === "vi" ? "Chặn" : "Block"}
+                                  {translate(lang, "ports.block")}
                                 </button>
                               )}
                             </div>

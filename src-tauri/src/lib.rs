@@ -193,6 +193,14 @@ pub fn run() {
             commands::docker_prune_system,
             commands::docker_deploy_compose,
             commands::docker_compose_action,
+            commands::podman_overview,
+            commands::podman_container_action,
+            commands::podman_container_logs,
+            commands::podman_pull_image,
+            commands::podman_remove_image,
+            commands::podman_prune_system,
+            commands::podman_deploy_compose,
+            commands::podman_compose_action,
             commands::proxy_overview,
             commands::proxy_save_site,
             commands::proxy_toggle_site,
@@ -508,6 +516,13 @@ mod integration_tests {
             .expect("docker overview");
         assert!(docker_ov.installed && docker_ov.running);
         assert!(docker_ov.containers.iter().any(|c| c.name == "demo-api"));
+        let podman_ov = modules::podman::get_overview(&pool, &server_id)
+            .await
+            .expect("Podman overview on Docker-only host");
+        assert!(!podman_ov.installed && podman_ov.containers.is_empty());
+        let missing_file = pool.exec_command(&server_id, "cat /absent-test-file", 5)
+            .await.expect("read SSH exit status after EOF");
+        assert_eq!(missing_file.exit_code, 1);
         modules::docker::container_action(&pool, &server_id, "demo-worker-old", "start")
             .await
             .expect("start stopped container");

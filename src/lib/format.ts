@@ -65,7 +65,13 @@ export function guessMonacoLanguage(path: string): string {
   return "plaintext";
 }
 
-export function extractErrorMessage(err: unknown): string {
+export function extractErrorMessage(
+  err: unknown,
+  t?: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (t && err && typeof err === "object" && "key" in err && typeof err.key === "string" && "values" in err) {
+    return t(err.key, err.values as Record<string, string | number>).trim();
+  }
   if (typeof err === "string") return err;
   if (err && typeof err === "object" && "message" in err) {
     return String((err as { message: unknown }).message);

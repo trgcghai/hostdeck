@@ -505,7 +505,8 @@ pub async fn exec_on_handle(
                 ChannelMsg::ExitStatus { exit_status } => {
                     exit_code = exit_status;
                 }
-                ChannelMsg::Eof | ChannelMsg::Close => break,
+                // EOF ends the output stream. The exit status can still arrive before close.
+                ChannelMsg::Close => break,
                 _ => {}
             }
         }

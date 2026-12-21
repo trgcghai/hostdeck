@@ -22,6 +22,7 @@ use crate::modules::{
     backup::{self, BackupJob, BackupRunRecord, UpsertBackupJobInput},
     cloudflare::{self, CloudflareOverview},
     diagnostics::{self, BenchmarkReport, DiagnosticOutput},
+    podman,
     docker::{self, DeployComposeInput, DockerOverview},
     fleet_ops::{self, BatchExecItemResult},
     maintenance::{
@@ -1294,6 +1295,134 @@ pub async fn docker_compose_action(
     state.db.log_audit(
         Some(&server_id),
         &format!("docker.compose_{action}"),
+        &stack_name,
+        if out.exit_code == 0 { "ok" } else { "error" },
+        &format!("exit_code={}", out.exit_code),
+    );
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn podman_overview(
+    state: State<'_, AppState>,
+    server_id: String,
+) -> AppResult<DockerOverview> {
+    let _ = state.vault.get_key()?;
+    podman::get_overview(&state.ssh_pool, &server_id).await
+}
+
+#[tauri::command]
+pub async fn podman_container_action(
+    state: State<'_, AppState>,
+    server_id: String,
+    container_id: String,
+    action: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = podman::container_action(&state.ssh_pool, &server_id, &container_id, &action).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        &format!("podman.{action}"),
+        &container_id,
+        "ok",
+        &msg,
+    );
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn podman_container_logs(
+    state: State<'_, AppState>,
+    server_id: String,
+    container_id: String,
+    tail: Option<u32>,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    podman::container_logs(&state.ssh_pool, &server_id, &container_id, tail.unwrap_or(120)).await
+}
+
+#[tauri::command]
+pub async fn podman_pull_image(
+    state: State<'_, AppState>,
+    server_id: String,
+    image: String,
+) -> AppResult<ExecCommandOutput> {
+    let _ = state.vault.get_key()?;
+    let out = podman::pull_image(&state.ssh_pool, &server_id, &image).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "podman.pull",
+        &image,
+        if out.exit_code == 0 { "ok" } else { "error" },
+        &format!("exit_code={}", out.exit_code),
+    );
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn podman_remove_image(
+    state: State<'_, AppState>,
+    server_id: String,
+    image_id: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = podman::remove_image(&state.ssh_pool, &server_id, &image_id).await?;
+    state
+        .db
+        .log_audit(Some(&server_id), "podman.rmi", &image_id, "ok", &msg);
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn podman_prune_system(
+    state: State<'_, AppState>,
+    server_id: String,
+) -> AppResult<ExecCommandOutput> {
+    let _ = state.vault.get_key()?;
+    let out = podman::prune_system(&state.ssh_pool, &server_id).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "podman.prune",
+        &server_id,
+        if out.exit_code == 0 { "ok" } else { "error" },
+        "Ran podman system prune -f",
+    );
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn podman_deploy_compose(
+    state: State<'_, AppState>,
+    server_id: String,
+    input: DeployComposeInput,
+) -> AppResult<ExecCommandOutput> {
+    let _ = state.vault.get_key()?;
+    let out = podman::deploy_compose_stack(&state.ssh_pool, &server_id, &input).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "podman.compose_deploy",
+        &input.stack_name,
+        if out.exit_code == 0 { "ok" } else { "error" },
+        &format!("exit_code={}", out.exit_code),
+    );
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn podman_compose_action(
+    state: State<'_, AppState>,
+    server_id: String,
+    stack_name: String,
+    config_file: String,
+    action: String,
+) -> AppResult<ExecCommandOutput> {
+    let _ = state.vault.get_key()?;
+    let out =
+        podman::compose_stack_action(&state.ssh_pool, &server_id, &stack_name, &config_file, &action)
+            .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        &format!("podman.compose_{action}"),
         &stack_name,
         if out.exit_code == 0 { "ok" } else { "error" },
         &format!("exit_code={}", out.exit_code),

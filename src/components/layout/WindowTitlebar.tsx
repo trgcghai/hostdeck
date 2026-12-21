@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect, useState, useCallback } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
@@ -209,12 +210,8 @@ export const WindowTitlebar: React.FC = () => {
               onClick={toggleHideIps}
               title={
                 hideIps
-                  ? lang === "vi"
-                    ? "Đang ẩn IP (bấm để hiện)"
-                    : "IPs hidden (click to show)"
-                  : lang === "vi"
-                  ? "Đang hiện IP (bấm để ẩn)"
-                  : "IPs visible (click to hide)"
+                  ? translate(lang, "windowTitlebar.ipsHiddenClickToShow")
+                  : translate(lang, "windowTitlebar.ipsVisibleClickToHide")
               }
               aria-label={hideIps ? "Show IPs" : "Hide IPs"}
               className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
@@ -279,7 +276,7 @@ export const WindowTitlebar: React.FC = () => {
           <button
             type="button"
             onClick={handleMinimize}
-            aria-label={lang === "vi" ? "Thu nhỏ" : "Minimize"}
+            aria-label={translate(lang, "windowTitlebar.minimize")}
             className="inline-flex h-full w-11 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-item-hover hover:text-foreground"
           >
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
@@ -330,7 +327,7 @@ export const WindowTitlebar: React.FC = () => {
           <button
             type="button"
             onClick={handleClose}
-            aria-label={lang === "vi" ? "Đóng" : "Close"}
+            aria-label={translate(lang, "term.disconnect")}
             className="inline-flex h-full w-11 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-[#e81123] hover:text-white"
           >
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">

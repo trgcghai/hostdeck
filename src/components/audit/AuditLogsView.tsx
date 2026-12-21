@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect, useState } from "react";
 import { ShieldCheck, RefreshCw, Search } from "lucide-react";
 import { api } from "../../lib/api";
@@ -42,7 +43,7 @@ export const AuditLogsView: React.FC = () => {
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-primary" />
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Nhật ký thao tác" : "Audit Log"}
+            {translate(lang, "auditLogs.auditLog")}
           </h1>
           <span className="font-mono-code text-xs text-muted">({filtered.length})</span>
         </div>
@@ -52,7 +53,7 @@ export const AuditLogsView: React.FC = () => {
             <input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder={lang === "vi" ? "Lọc thao tác, đối tượng..." : "Filter action, target..."}
+              placeholder={translate(lang, "auditLogs.filterActionTarget")}
               className="np-input h-8 w-52 rounded-lg pl-8 pr-3 text-xs"
             />
           </div>
@@ -61,7 +62,7 @@ export const AuditLogsView: React.FC = () => {
             className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-            {lang === "vi" ? "Làm mới" : "Refresh"}
+            {translate(lang, "sftp.sync")}
           </button>
         </div>
       </div>
@@ -71,19 +72,19 @@ export const AuditLogsView: React.FC = () => {
           <thead className="border-b border-border text-[11px] text-muted">
             <tr>
               <th className="py-2.5 pl-4 text-left font-medium">
-                {lang === "vi" ? "Thời gian" : "Timestamp"}
+                {translate(lang, "auditLogs.timestamp")}
               </th>
               <th className="py-2.5 text-left font-medium">
-                {lang === "vi" ? "Thao tác" : "Action"}
+                {translate(lang, "containers.action")}
               </th>
               <th className="py-2.5 text-left font-medium">
-                {lang === "vi" ? "Trạng thái" : "Status"}
+                {translate(lang, "fw.status")}
               </th>
               <th className="py-2.5 text-left font-medium">
-                {lang === "vi" ? "Đối tượng" : "Target"}
+                {translate(lang, "auditLogs.target")}
               </th>
               <th className="py-2.5 pr-4 text-left font-medium">
-                {lang === "vi" ? "Chi tiết" : "Detail"}
+                {translate(lang, "auditLogs.detail")}
               </th>
             </tr>
           </thead>
@@ -91,7 +92,7 @@ export const AuditLogsView: React.FC = () => {
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-10 text-center text-muted">
-                  {lang === "vi" ? "Chưa có nhật ký nào." : "No audit entries yet."}
+                  {translate(lang, "auditLogs.noAuditEntriesYet")}
                 </td>
               </tr>
             ) : (

@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Bell,
@@ -74,7 +75,7 @@ export const AlertsView: React.FC = () => {
         enabled: true,
       });
       setRuleName("");
-      pushToast("success", lang === "vi" ? "Đã lưu quy tắc cảnh báo." : "Rule saved.");
+      pushToast("success", translate(lang, "alerts.ruleSaved"));
       await loadAll();
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -99,7 +100,7 @@ export const AlertsView: React.FC = () => {
       setChWebhook("");
       setChTgToken("");
       setChTgChat("");
-      pushToast("success", lang === "vi" ? "Đã lưu kênh nhận cảnh báo." : "Channel saved.");
+      pushToast("success", translate(lang, "alerts.channelSaved"));
       await loadAll();
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -114,16 +115,16 @@ export const AlertsView: React.FC = () => {
         <div className="flex items-center gap-2">
           <Bell className="size-4 text-warning" />
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Cảnh báo" : "Alerts"}
+            {translate(lang, "sec.alerts")}
           </h1>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="seg-track inline-flex rounded-lg p-0.5 text-xs">
             {[
-              { id: "rules" as const, label: `${lang === "vi" ? "Quy tắc" : "Rules"} (${rules.length})`, icon: Sliders },
-              { id: "channels" as const, label: `${lang === "vi" ? "Kênh gửi" : "Channels"} (${channels.length})`, icon: Webhook },
-              { id: "events" as const, label: `${lang === "vi" ? "Sự kiện" : "Events"} (${events.length})`, icon: AlertTriangle },
+              { id: "rules" as const, label: `${translate(lang, "alerts.rules")} (${rules.length})`, icon: Sliders },
+              { id: "channels" as const, label: `${translate(lang, "alerts.channels")} (${channels.length})`, icon: Webhook },
+              { id: "events" as const, label: `${translate(lang, "alerts.events")} (${events.length})`, icon: AlertTriangle },
             ].map((t) => {
               const Icon = t.icon;
               return (
@@ -160,7 +161,7 @@ export const AlertsView: React.FC = () => {
             >
               <div className="sm:col-span-3">
                 <label className="mb-1 block text-[11px] text-muted">
-                  {lang === "vi" ? "Tên quy tắc *" : "Rule Name *"}
+                  {translate(lang, "alerts.ruleName")}
                 </label>
                 <input
                   required
@@ -177,7 +178,7 @@ export const AlertsView: React.FC = () => {
                   onChange={(e) => setRuleServerId(e.target.value)}
                   className="np-input h-9 w-full rounded-lg px-2.5 text-xs"
                 >
-                  <option value="*">{lang === "vi" ? "Tất cả VPS" : "All VPS"}</option>
+                  <option value="*">{translate(lang, "alerts.allVps")}</option>
                   {servers.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -187,7 +188,7 @@ export const AlertsView: React.FC = () => {
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-[11px] text-muted">
-                  {lang === "vi" ? "Chỉ số" : "Metric"}
+                  {translate(lang, "alerts.metric")}
                 </label>
                 <select
                   value={ruleMetric}
@@ -204,7 +205,7 @@ export const AlertsView: React.FC = () => {
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-[11px] text-muted">
-                  {lang === "vi" ? "Ngưỡng (>=)" : "Threshold (>=)"}
+                  {translate(lang, "alerts.threshold")}
                 </label>
                 <input
                   type="number"
@@ -216,7 +217,7 @@ export const AlertsView: React.FC = () => {
               </div>
               <div className="sm:col-span-1">
                 <label className="mb-1 block text-[11px] text-muted">
-                  {lang === "vi" ? "Chờ (p)" : "Cool"}
+                  {translate(lang, "alerts.cool")}
                 </label>
                 <input
                   type="number"
@@ -232,7 +233,7 @@ export const AlertsView: React.FC = () => {
                   disabled={busyId === "rule"}
                   className="np-btn-primary inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-medium"
                 >
-                  <Plus className="size-3.5" /> {lang === "vi" ? "Thêm" : "Add"}
+                  <Plus className="size-3.5" /> {translate(lang, "alerts.add")}
                 </button>
               </div>
             </form>
@@ -241,11 +242,11 @@ export const AlertsView: React.FC = () => {
               <table className="w-full text-xs">
                 <thead className="border-b border-border text-[11px] text-muted">
                   <tr>
-                    <th className="py-2.5 pl-4 text-left font-medium">{lang === "vi" ? "Quy tắc" : "Rule"}</th>
-                    <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Phạm vi" : "Scope"}</th>
-                    <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Điều kiện" : "Condition"}</th>
-                    <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Chờ lặp" : "Cooldown"}</th>
-                    <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Lần cuối" : "Last"}</th>
+                    <th className="py-2.5 pl-4 text-left font-medium">{translate(lang, "alerts.rule")}</th>
+                    <th className="py-2.5 text-left font-medium">{translate(lang, "containers.scope")}</th>
+                    <th className="py-2.5 text-left font-medium">{translate(lang, "alerts.condition")}</th>
+                    <th className="py-2.5 text-left font-medium">{translate(lang, "alerts.cooldown")}</th>
+                    <th className="py-2.5 text-left font-medium">{translate(lang, "alerts.last")}</th>
                     <th className="py-2.5 pr-4 text-right font-medium"></th>
                   </tr>
                 </thead>
@@ -253,14 +254,14 @@ export const AlertsView: React.FC = () => {
                   {rules.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-muted">
-                        {lang === "vi" ? "Chưa có quy tắc nào." : "No rules yet."}
+                        {translate(lang, "alerts.noRulesYet")}
                       </td>
                     </tr>
                   ) : (
                     rules.map((r) => {
                       const scopeName =
                         r.serverId === "*"
-                          ? lang === "vi" ? "Tất cả VPS" : "All VPS"
+                          ? translate(lang, "alerts.allVps")
                           : servers.find((s) => s.id === r.serverId)?.name ?? r.serverId;
                       return (
                         <tr key={r.id} className="hover:bg-item-hover">
@@ -278,8 +279,8 @@ export const AlertsView: React.FC = () => {
                               type="button"
                               onClick={async () => {
                                 const ok = await askConfirm({
-                                  title: lang === "vi" ? `Xóa quy tắc "${r.name}"?` : `Delete "${r.name}"?`,
-                                  confirmLabel: lang === "vi" ? "Xóa" : "Delete",
+                                  title: translate(lang, "alerts.deleteName", { name: r.name }),
+                                  confirmLabel: translate(lang, "common.deleteServer"),
                                   danger: true,
                                 });
                                 if (!ok) return;
@@ -305,12 +306,12 @@ export const AlertsView: React.FC = () => {
           <>
             <form onSubmit={handleAddChannel} className="space-y-3 rounded-xl border border-border bg-surface p-4">
               <h3 className="text-xs font-semibold text-foreground">
-                {lang === "vi" ? "Thêm kênh thông báo" : "Add Notification Channel"}
+                {translate(lang, "alerts.addNotificationChannel")}
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="sm:col-span-3">
                   <label className="mb-1 block text-[11px] text-muted">
-                    {lang === "vi" ? "Tên kênh *" : "Label *"}
+                    {translate(lang, "alerts.label")}
                   </label>
                   <input
                     required
@@ -322,7 +323,7 @@ export const AlertsView: React.FC = () => {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-[11px] text-muted">
-                    {lang === "vi" ? "Loại" : "Provider"}
+                    {translate(lang, "alerts.provider")}
                   </label>
                   <select
                     value={chKind}
@@ -382,7 +383,7 @@ export const AlertsView: React.FC = () => {
                   disabled={busyId === "channel"}
                   className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
                 >
-                  <Plus className="size-3.5" /> {lang === "vi" ? "Lưu kênh" : "Save"}
+                  <Plus className="size-3.5" /> {translate(lang, "alerts.save")}
                 </button>
               </div>
             </form>
@@ -424,14 +425,14 @@ export const AlertsView: React.FC = () => {
                       ) : (
                         <Send className="size-3 text-success" />
                       )}
-                      <span>{lang === "vi" ? "Thử" : "Test"}</span>
+                      <span>{translate(lang, "alerts.test")}</span>
                     </button>
                     <button
                       type="button"
                       onClick={async () => {
                         const ok = await askConfirm({
-                          title: lang === "vi" ? `Xóa kênh "${ch.name}"?` : `Delete "${ch.name}"?`,
-                          confirmLabel: lang === "vi" ? "Xóa" : "Delete",
+                          title: translate(lang, "alerts.deleteNameLabel", { name: ch.name }),
+                          confirmLabel: translate(lang, "common.deleteServer"),
                           danger: true,
                         });
                         if (!ok) return;
@@ -454,11 +455,11 @@ export const AlertsView: React.FC = () => {
             <table className="w-full text-xs">
               <thead className="border-b border-border text-[11px] text-muted">
                 <tr>
-                  <th className="py-2.5 pl-4 text-left font-medium">{lang === "vi" ? "Thời gian" : "Time"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Mức" : "Level"}</th>
+                  <th className="py-2.5 pl-4 text-left font-medium">{translate(lang, "alerts.time")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "alerts.level")}</th>
                   <th className="py-2.5 text-left font-medium">VPS</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Nội dung" : "Message"}</th>
-                  <th className="py-2.5 pr-4 text-right font-medium">{lang === "vi" ? "Đã gửi" : "Sent"}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "alerts.message")}</th>
+                  <th className="py-2.5 pr-4 text-right font-medium">{translate(lang, "alerts.sent")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -466,7 +467,7 @@ export const AlertsView: React.FC = () => {
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-success">
                       <CheckCircle2 className="mr-1.5 inline size-4" />
-                      {lang === "vi" ? "Chưa có cảnh báo nào." : "No alerts triggered."}
+                      {translate(lang, "alerts.noAlertsTriggered")}
                     </td>
                   </tr>
                 ) : (

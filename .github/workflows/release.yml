@@ -10,7 +10,13 @@ permissions:
   contents: write
 
 jobs:
+  trivy:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/trivy.yml
+
   build-windows:
+    needs: trivy
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import {
@@ -79,7 +80,7 @@ export const SettingsView: React.FC = () => {
     try {
       const saved = await api.settingsSave(form);
       setAppSettings(saved);
-      pushToast("success", lang === "vi" ? "Đã lưu cài đặt." : "Saved.");
+      pushToast("success", translate(lang, "settings.saved"));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     } finally {
@@ -90,11 +91,11 @@ export const SettingsView: React.FC = () => {
   const handleChangeMasterPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPass.length < 8) {
-      pushToast("warning", lang === "vi" ? "Mật khẩu mới tối thiểu 8 ký tự." : "Min 8 characters.");
+      pushToast("warning", translate(lang, "settings.min8Characters"));
       return;
     }
     if (newPass !== confirmPass) {
-      pushToast("warning", lang === "vi" ? "Mật khẩu không khớp." : "Passwords do not match.");
+      pushToast("warning", translate(lang, "settings.passwordsDoNotMatch"));
       return;
     }
     setRotatingPass(true);
@@ -103,7 +104,7 @@ export const SettingsView: React.FC = () => {
       setCurPass("");
       setNewPass("");
       setConfirmPass("");
-      pushToast("success", lang === "vi" ? "Đã đổi mật khẩu." : "Password updated.");
+      pushToast("success", translate(lang, "settings.passwordUpdated"));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     } finally {
@@ -114,16 +115,16 @@ export const SettingsView: React.FC = () => {
   const handleExportVault = async (e: React.FormEvent) => {
     e.preventDefault();
     if (exportPass.length < 8) {
-      pushToast("warning", lang === "vi" ? "Mật khẩu file tối thiểu 8 ký tự." : "Min 8 characters.");
+      pushToast("warning", translate(lang, "settings.min8CharactersLabel"));
       return;
     }
     if (exportPass !== exportPassConfirm) {
-      pushToast("warning", lang === "vi" ? "Mật khẩu không khớp." : "Passwords do not match.");
+      pushToast("warning", translate(lang, "settings.passwordsDoNotMatch"));
       return;
     }
     const stamp = new Date().toISOString().slice(0, 10);
     const dest = await saveFileDialog({
-      title: lang === "vi" ? "Xuất bản sao lưu" : "Export Backup",
+      title: translate(lang, "settings.exportBackup"),
       defaultPath: `hostdeck-backup-${stamp}.npvault`,
       filters: [{ name: "Hostdeck Backup", extensions: ["npvault"] }],
     });
@@ -137,9 +138,7 @@ export const SettingsView: React.FC = () => {
       setExportPassConfirm("");
       pushToast(
         "success",
-        lang === "vi"
-          ? `Đã xuất ${summary.serversExported} VPS.`
-          : `Exported ${summary.serversExported} server(s).`
+        translate(lang, "settings.exportedServersexportedServerS", { serversExported: summary.serversExported })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -151,11 +150,11 @@ export const SettingsView: React.FC = () => {
   const handleImportVault = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!importPass) {
-      pushToast("warning", lang === "vi" ? "Nhập mật khẩu giải mã file." : "Enter passphrase.");
+      pushToast("warning", translate(lang, "settings.enterPassphrase"));
       return;
     }
     const picked = await openFileDialog({
-      title: lang === "vi" ? "Nhập bản sao lưu" : "Import Backup",
+      title: translate(lang, "settings.importBackup"),
       multiple: false,
       filters: [{ name: "Hostdeck Backup", extensions: ["npvault", "json"] }],
     });
@@ -170,9 +169,7 @@ export const SettingsView: React.FC = () => {
       await loadStats();
       pushToast(
         "success",
-        lang === "vi"
-          ? `Đã nhập ${summary.serversImported} VPS.`
-          : `Imported ${summary.serversImported} server(s).`
+        translate(lang, "settings.importedServersimportedServerS", { serversImported: summary.serversImported })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -186,7 +183,7 @@ export const SettingsView: React.FC = () => {
     try {
       const deleted = await api.storagePruneMetrics(keepDays);
       await loadStats();
-      pushToast("success", lang === "vi" ? `Đã xóa ${deleted} bản ghi.` : `Removed ${deleted} rows.`);
+      pushToast("success", translate(lang, "settings.removedDeletedRows", { deleted }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     } finally {
@@ -199,7 +196,7 @@ export const SettingsView: React.FC = () => {
     try {
       const deleted = await api.storagePruneAuditLogs(keepDays);
       await loadStats();
-      pushToast("success", lang === "vi" ? `Đã xóa ${deleted} bản ghi.` : `Removed ${deleted} rows.`);
+      pushToast("success", translate(lang, "settings.removedDeletedRows", { deleted }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     } finally {
@@ -223,7 +220,7 @@ export const SettingsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-xs text-muted">
-                {lang === "vi" ? "Giao diện" : "Theme"}
+                {translate(lang, "settings.theme")}
               </label>
               <div className="seg-track flex rounded-lg p-0.5">
                 <button
@@ -234,7 +231,7 @@ export const SettingsView: React.FC = () => {
                   }`}
                 >
                   <Sun className="size-3.5" />
-                  <span>{lang === "vi" ? "Sáng" : "Light"}</span>
+                  <span>{translate(lang, "settings.light")}</span>
                 </button>
                 <button
                   type="button"
@@ -244,7 +241,7 @@ export const SettingsView: React.FC = () => {
                   }`}
                 >
                   <Moon className="size-3.5" />
-                  <span>{lang === "vi" ? "Tối" : "Dark"}</span>
+                  <span>{translate(lang, "settings.dark")}</span>
                 </button>
               </div>
             </div>
@@ -269,11 +266,11 @@ export const SettingsView: React.FC = () => {
                 onChange={(v) => setForm({ ...form, autoLockMins: Number(v) })}
                 align="left"
                 options={[
-                  { value: "0", label: lang === "vi" ? "Tắt" : "Off" },
-                  { value: "5", label: lang === "vi" ? "5 phút" : "5 min" },
-                  { value: "15", label: lang === "vi" ? "15 phút" : "15 min" },
-                  { value: "30", label: lang === "vi" ? "30 phút" : "30 min" },
-                  { value: "60", label: lang === "vi" ? "60 phút" : "60 min" },
+                  { value: "0", label: translate(lang, "fw.inactive") },
+                  { value: "5", label: translate(lang, "settings.5Min") },
+                  { value: "15", label: translate(lang, "settings.15Min") },
+                  { value: "30", label: translate(lang, "settings.30Min") },
+                  { value: "60", label: translate(lang, "settings.60Min") },
                 ]}
               />
             </div>
@@ -285,11 +282,11 @@ export const SettingsView: React.FC = () => {
                 onChange={(v) => setForm({ ...form, defaultMonitorIntervalSecs: Number(v) })}
                 align="left"
                 options={[
-                  { value: "2", label: lang === "vi" ? "2 giây" : "2s" },
-                  { value: "3", label: lang === "vi" ? "3 giây" : "3s" },
-                  { value: "5", label: lang === "vi" ? "5 giây" : "5s" },
-                  { value: "10", label: lang === "vi" ? "10 giây" : "10s" },
-                  { value: "30", label: lang === "vi" ? "30 giây" : "30s" },
+                  { value: "2", label: translate(lang, "settings.2s") },
+                  { value: "3", label: translate(lang, "settings.3s") },
+                  { value: "5", label: translate(lang, "settings.5s") },
+                  { value: "10", label: translate(lang, "settings.10s") },
+                  { value: "30", label: translate(lang, "settings.30s") },
                 ]}
               />
             </div>
@@ -317,10 +314,10 @@ export const SettingsView: React.FC = () => {
                 onChange={(v) => setForm({ ...form, defaultSshTimeoutSecs: Number(v) })}
                 align="left"
                 options={[
-                  { value: "10", label: lang === "vi" ? "10 giây" : "10s" },
-                  { value: "15", label: lang === "vi" ? "15 giây" : "15s" },
-                  { value: "30", label: lang === "vi" ? "30 giây" : "30s" },
-                  { value: "60", label: lang === "vi" ? "60 giây" : "60s" },
+                  { value: "10", label: translate(lang, "settings.10s") },
+                  { value: "15", label: translate(lang, "settings.15s") },
+                  { value: "30", label: translate(lang, "settings.30s") },
+                  { value: "60", label: translate(lang, "settings.60s") },
                 ]}
               />
             </div>
@@ -336,7 +333,7 @@ export const SettingsView: React.FC = () => {
                 }
                 className="rounded"
               />
-              {lang === "vi" ? "Hỏi lại trước khi xóa / dọn rác" : "Confirm destructive actions"}
+              {translate(lang, "settings.confirmDestructiveActions")}
             </label>
 
             <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
@@ -348,9 +345,7 @@ export const SettingsView: React.FC = () => {
                 }
                 className="rounded"
               />
-              {lang === "vi"
-                ? "Thu gọn xuống khay hệ thống khi bấm X (giữ MCP Server & SSH Tunnel chạy nền)"
-                : "Minimize to system tray on close (keeps MCP Server & SSH Tunnels running)"}
+              {translate(lang, "settings.minimizeToSystemTrayOnCloseKeepsMcp")}
             </label>
           </div>
 
@@ -378,7 +373,7 @@ export const SettingsView: React.FC = () => {
 
           <div>
             <label className="mb-1 block text-xs text-muted">
-              {lang === "vi" ? "Mật khẩu hiện tại" : "Current password"}
+              {translate(lang, "settings.currentPassword")}
             </label>
             <input
               type="password"
@@ -392,7 +387,7 @@ export const SettingsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs text-muted">
-                {lang === "vi" ? "Mật khẩu mới (≥ 8 ký tự)" : "New password (min 8)"}
+                {translate(lang, "settings.newPasswordMin8")}
               </label>
               <input
                 type="password"
@@ -405,7 +400,7 @@ export const SettingsView: React.FC = () => {
             </div>
             <div>
               <label className="mb-1 block text-xs text-muted">
-                {lang === "vi" ? "Nhập lại" : "Confirm"}
+                {translate(lang, "vault.confirmPass")}
               </label>
               <input
                 type="password"
@@ -445,7 +440,7 @@ export const SettingsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs text-muted">
-                {lang === "vi" ? "Mật khẩu file" : "Passphrase"}
+                {translate(lang, "settings.passphrase")}
               </label>
               <input
                 type="password"
@@ -458,7 +453,7 @@ export const SettingsView: React.FC = () => {
             </div>
             <div>
               <label className="mb-1 block text-xs text-muted">
-                {lang === "vi" ? "Nhập lại" : "Confirm"}
+                {translate(lang, "vault.confirmPass")}
               </label>
               <input
                 type="password"
@@ -487,7 +482,7 @@ export const SettingsView: React.FC = () => {
               className="np-btn-primary flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
             >
               {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-              {lang === "vi" ? "Xuất file" : "Export"}
+              {translate(lang, "settings.export")}
             </button>
           </div>
         </form>
@@ -503,7 +498,7 @@ export const SettingsView: React.FC = () => {
 
           <div>
             <label className="mb-1 block text-xs text-muted">
-              {lang === "vi" ? "Mật khẩu file" : "Passphrase"}
+              {translate(lang, "settings.passphrase")}
             </label>
             <input
               type="password"
@@ -527,7 +522,7 @@ export const SettingsView: React.FC = () => {
               className="np-btn flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
             >
               {importing ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-              {lang === "vi" ? "Chọn file" : "Choose file"}
+              {translate(lang, "settings.chooseFile")}
             </button>
           </div>
         </form>
@@ -587,7 +582,7 @@ export const SettingsView: React.FC = () => {
                 className="np-btn flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs"
               >
                 <Trash2 className="size-3.5 text-muted" />
-                {lang === "vi" ? "Xóa metrics > 7 ngày" : "Prune metrics > 7d"}
+                {translate(lang, "settings.pruneMetrics7d")}
               </button>
               <button
                 type="button"
@@ -596,7 +591,7 @@ export const SettingsView: React.FC = () => {
                 className="np-btn flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs hover:text-error-strong"
               >
                 <Trash2 className="size-3.5 text-danger" />
-                {lang === "vi" ? "Xóa toàn bộ metrics" : "Clear metrics"}
+                {translate(lang, "settings.clearMetrics")}
               </button>
               <button
                 type="button"
@@ -605,7 +600,7 @@ export const SettingsView: React.FC = () => {
                 className="np-btn flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs"
               >
                 <Trash2 className="size-3.5 text-muted" />
-                {lang === "vi" ? "Xóa log > 30 ngày" : "Prune logs > 30d"}
+                {translate(lang, "settings.pruneLogs30d")}
               </button>
             </div>
           </>

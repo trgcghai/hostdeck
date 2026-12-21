@@ -1,3 +1,5 @@
+import { ContainerOverviewPanel } from "./ContainerOverviewPanel";
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Cpu,
@@ -43,7 +45,6 @@ import {
 import type {
   AuditLogRecord,
   CloudflareOverview,
-  DockerOverview,
   Fail2BanStatus,
   MetricHistoryPoint,
   ProxyOverview,
@@ -53,10 +54,10 @@ import { ProgressBar, StatusBadge } from "../ui/Primitives";
 
 function timeAgo(tsSec: number, lang: "vi" | "en"): string {
   const diff = Math.max(0, Math.floor(Date.now() / 1000) - tsSec);
-  if (diff < 60) return lang === "vi" ? `${diff} giây trước` : `${diff}s ago`;
-  if (diff < 3600) return lang === "vi" ? `${Math.floor(diff / 60)} phút trước` : `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return lang === "vi" ? `${Math.floor(diff / 3600)} giờ trước` : `${Math.floor(diff / 3600)}h ago`;
-  return lang === "vi" ? `${Math.floor(diff / 86400)} ngày trước` : `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 60) return translate(lang, "monitor.diffSAgo", { diff });
+  if (diff < 3600) return translate(lang, "monitor.minutesMAgo", { minutes: Math.floor(diff / 60) });
+  if (diff < 86400) return translate(lang, "monitor.hoursHAgo", { hours: Math.floor(diff / 3600) });
+  return translate(lang, "monitor.daysDAgo", { days: Math.floor(diff / 86400) });
 }
 
 export const MonitorView: React.FC = () => {
@@ -68,7 +69,6 @@ export const MonitorView: React.FC = () => {
     theme,
     hideIps,
     setServerMetrics,
-    setDockerCount,
     setActiveSection,
     openAddServerModal,
     deleteServerById,
@@ -88,14 +88,12 @@ export const MonitorView: React.FC = () => {
   const [connecting, setConnecting] = useState(false);
   const [demoStarting, setDemoStarting] = useState(false);
 
-  const [dockerOv, setDockerOv] = useState<DockerOverview | null>(null);
   const [proxyOv, setProxyOv] = useState<ProxyOverview | null>(null);
   const [cfOv, setCfOv] = useState<CloudflareOverview | null>(null);
   const [ufwStatus, setUfwStatus] = useState<UfwStatus | null>(null);
   const [f2bStatus, setF2bStatus] = useState<Fail2BanStatus | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [backupCount, setBackupCount] = useState<number>(0);
-  const [busyContainer, setBusyContainer] = useState<string | null>(null);
 
   const [cmdModalOpen, setCmdModalOpen] = useState(false);
   const [quickCmd, setQuickCmd] = useState("uptime && free -h && df -h /");
@@ -118,8 +116,7 @@ export const MonitorView: React.FC = () => {
 
   const fetchOverviewPanels = useCallback(async () => {
     if (!server || !server.connected) return;
-    const [dRes, pRes, cRes, uRes, fRes, aRes, bRes] = await Promise.allSettled([
-      api.dockerOverview(server.id),
+    const [pRes, cRes, uRes, fRes, aRes, bRes] = await Promise.allSettled([
       api.proxyOverview(server.id),
       api.cfTunnelOverview(server.id),
       api.securityUfwStatus(server.id),
@@ -127,21 +124,16 @@ export const MonitorView: React.FC = () => {
       api.listAuditLogs(6),
       api.backupListJobs(server.id),
     ]);
-    if (dRes.status === "fulfilled") {
-      setDockerOv(dRes.value);
-      setDockerCount(server.id, dRes.value.containers.length);
-    }
     if (pRes.status === "fulfilled") setProxyOv(pRes.value);
     if (cRes.status === "fulfilled") setCfOv(cRes.value);
     if (uRes.status === "fulfilled") setUfwStatus(uRes.value);
     if (fRes.status === "fulfilled") setF2bStatus(fRes.value);
     if (aRes.status === "fulfilled") setAuditLogs(aRes.value);
     if (bRes.status === "fulfilled") setBackupCount(bRes.value.length);
-  }, [server, setDockerCount]);
+  }, [server]);
 
   useEffect(() => {
     if (!server) return;
-    setDockerOv(null);
     setProxyOv(null);
     setCfOv(null);
     setUfwStatus(null);
@@ -180,9 +172,7 @@ export const MonitorView: React.FC = () => {
         await refreshServers();
         pushToast(
           "success",
-          lang === "vi"
-            ? `Đã kết nối ${server.name} (${res.latencyMs}ms).`
-            : `Connected to ${server.name} (${res.latencyMs}ms).`
+          translate(lang, "monitor.connectedToNameLatencymsMs", { name: server.name, latencyMs: res.latencyMs })
         );
       } else {
         pushToast("error", res.message);
@@ -207,9 +197,7 @@ export const MonitorView: React.FC = () => {
           await refreshServers();
           pushToast(
             "success",
-            lang === "vi"
-              ? `Đã kết nối VPS thử nghiệm (${res.latencyMs}ms).`
-              : `Demo server connected (${res.latencyMs}ms).`
+            translate(lang, "monitor.demoServerConnectedLatencymsMs", { latencyMs: res.latencyMs })
           );
         }
       }
@@ -220,42 +208,21 @@ export const MonitorView: React.FC = () => {
     }
   };
 
-  const handleContainerQuickAction = async (id: string, action: "restart" | "start") => {
-    if (!server) return;
-    setBusyContainer(id);
-    try {
-      await api.dockerContainerAction(server.id, id, action);
-      const ov = await api.dockerOverview(server.id);
-      setDockerOv(ov);
-      setDockerCount(server.id, ov.containers.length);
-      pushToast(
-        "success",
-        lang === "vi" ? "Đã cập nhật trạng thái container." : `Container ${action} completed.`
-      );
-    } catch (err) {
-      pushToast("error", extractErrorMessage(err));
-    } finally {
-      setBusyContainer(null);
-    }
-  };
-
   const handleReboot = async () => {
     if (!server) return;
     const msg =
-      lang === "vi"
-        ? `Khởi động lại máy chủ ${server.name} (${maskHost(server.host, hideIps)})? Các phiên đang mở sẽ tạm ngắt.`
-        : `Reboot ${server.name} (${maskHost(server.host, hideIps)})? Active connections will drop.`;
+      translate(lang, "monitor.rebootNameHostActiveConnectionsWillDrop", { name: server.name, host: maskHost(server.host, hideIps) });
     if (
       !(await useAppStore.getState().askConfirm({
-        title: lang === "vi" ? `Khởi động lại ${server.name}?` : `Reboot ${server.name}?`,
+        title: translate(lang, "monitor.rebootName", { name: server.name }),
         message: msg,
-        confirmLabel: lang === "vi" ? "Khởi động lại" : "Reboot",
+        confirmLabel: translate(lang, "dash.reboot"),
         danger: true,
       }))
     ) return;
     try {
       await api.execQuickCommand(server.id, "sudo reboot || reboot");
-      pushToast("warning", lang === "vi" ? `Đã gửi lệnh khởi động lại tới ${server.name}.` : `Reboot signal sent to ${server.name}.`);
+      pushToast("warning", translate(lang, "monitor.rebootSignalSentToName", { name: server.name }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     }
@@ -382,8 +349,6 @@ export const MonitorView: React.FC = () => {
     mem: h.memTotalMb > 0 ? Number(((h.memUsedMb / h.memTotalMb) * 100).toFixed(1)) : 0,
   }));
 
-  const runningContainers = dockerOv?.containers.filter((c) => c.state === "running").length ?? 0;
-  const totalContainers = dockerOv?.containers.length ?? 0;
   const ufwPorts = (ufwStatus?.rules ?? [])
     .filter((r) => r.action.toUpperCase().includes("ALLOW"))
     .slice(0, 4)
@@ -524,7 +489,7 @@ export const MonitorView: React.FC = () => {
               <ProgressBar value={diskPct} />
             </div>
             <p className="mt-2 truncate text-xs tabular-nums text-muted">
-              {lang === "vi" ? "Còn trống" : "Avail"} {diskAvailGb.toFixed(1)} GB
+              {translate(lang, "monitor.avail")} {diskAvailGb.toFixed(1)} GB
             </p>
           </div>
 
@@ -544,7 +509,7 @@ export const MonitorView: React.FC = () => {
               ↑ {metrics ? formatSpeed(metrics.totalTxBps) : "—"}
             </p>
             <p className="mt-1 truncate text-xs tabular-nums text-muted">
-              {lang === "vi" ? "Cập nhật mỗi" : "Poll every"}{" "}
+              {translate(lang, "monitor.pollEvery")}{" "}
               {appSettings.defaultMonitorIntervalSecs}s
             </p>
           </div>
@@ -553,7 +518,7 @@ export const MonitorView: React.FC = () => {
 
       {/* 2:1 Asymmetric Grid */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        {/* Left 2 Columns: Resource History Chart + Docker Containers */}
+        {/* Left 2 Columns: Resource History Chart + Container Overviews */}
         <div className="min-w-0 space-y-4 xl:col-span-2">
           <section className="rounded-xl border border-border bg-surface p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -643,90 +608,8 @@ export const MonitorView: React.FC = () => {
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("sec.docker")} ({runningContainers}/{totalContainers} {t("dash.running")})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setActiveSection("docker")}
-                className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-item-hover"
-              >
-                {t("dash.manage")}
-              </button>
-            </div>
-
-            {dockerOv && dockerOv.containers.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs font-medium text-muted">
-                      <th className="px-5 py-2.5">Container</th>
-                      <th className="px-3 py-2.5 whitespace-nowrap">{lang === "vi" ? "Cổng" : "Ports"}</th>
-                      <th className="px-3 py-2.5 whitespace-nowrap">RAM</th>
-                      <th className="px-3 py-2.5 whitespace-nowrap">{lang === "vi" ? "Trạng thái" : "Status"}</th>
-                      <th className="px-5 py-2.5 text-right whitespace-nowrap">{lang === "vi" ? "Thao tác" : "Actions"}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {dockerOv.containers.slice(0, 6).map((c) => {
-                      const isRunning = c.state === "running";
-                      const busy = busyContainer === c.id;
-                      return (
-                        <tr key={c.id} className="transition-colors hover:bg-surface-hover">
-                          <td className="px-5 py-3 font-medium whitespace-nowrap text-foreground">
-                            {c.name}
-                          </td>
-                          <td className="max-w-[140px] truncate px-3 py-3 font-mono-code text-xs text-muted">
-                            {c.ports || "—"}
-                          </td>
-                          <td className="px-3 py-3 text-xs whitespace-nowrap tabular-nums text-foreground">
-                            {c.memUsage ? c.memUsage.split("/")[0].trim() : "0 MB"}
-                          </td>
-                          <td className="px-3 py-3 whitespace-nowrap">
-                            <StatusBadge tone={isRunning ? "success" : "error"}>
-                              {isRunning ? (lang === "vi" ? "Đang chạy" : "Running") : c.state}
-                            </StatusBadge>
-                          </td>
-                          <td className="px-5 py-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void handleContainerQuickAction(
-                                  c.id,
-                                  isRunning ? "restart" : "start"
-                                )
-                              }
-                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary-hover disabled:opacity-50"
-                            >
-                              {isRunning ? (
-                                <RotateCcw className="size-3.5 text-muted" />
-                              ) : (
-                                <Play className="size-3.5 text-success" />
-                              )}
-                              <span>{isRunning ? t("dash.restart") : t("dash.start")}</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="flex h-36 items-center justify-center text-sm text-muted">
-                {dockerOv === null
-                  ? lang === "vi"
-                    ? "Đang tải danh sách container..."
-                    : "Loading containers..."
-                  : lang === "vi"
-                  ? "Không có container Docker nào."
-                  : "No Docker containers found."}
-              </div>
-            )}
-          </section>
+          <ContainerOverviewPanel key={`docker-${server.id}`} engine="docker" serverId={server.id} />
+          <ContainerOverviewPanel key={`podman-${server.id}`} engine="podman" serverId={server.id} />
         </div>
 
         {/* Right 1 Column */}
@@ -739,7 +622,7 @@ export const MonitorView: React.FC = () => {
                 onClick={() => setActiveSection("proxy")}
                 className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-item-hover"
               >
-                {lang === "vi" ? "Mở" : "Open"}
+                {translate(lang, "about.open")}
               </button>
             </div>
             {(cfOv?.installed || (proxyOv && proxyOv.sites.length > 0)) ? (
@@ -776,7 +659,7 @@ export const MonitorView: React.FC = () => {
               </div>
             ) : (
               <p className="mt-3 text-xs text-muted">
-                {lang === "vi" ? "Chưa bật Cloudflare Tunnel hoặc Nginx." : "No tunnel or Nginx site."}
+                {translate(lang, "monitor.noTunnelOrNginxSite")}
               </p>
             )}
           </section>
@@ -789,7 +672,7 @@ export const MonitorView: React.FC = () => {
                 onClick={() => setActiveSection("security")}
                 className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-item-hover"
               >
-                {lang === "vi" ? "Cấu hình" : "Configure"}
+                {translate(lang, "monitor.configure")}
               </button>
             </div>
             <ul className="mt-3 space-y-2.5 text-xs text-foreground">
@@ -814,15 +697,13 @@ export const MonitorView: React.FC = () => {
                 <span>
                   {f2bStatus?.running
                     ? `Fail2ban (${f2bStatus.jails.length} jail)`
-                    : lang === "vi"
-                    ? "Fail2ban chưa chạy"
-                    : "Fail2ban stopped"}
+                    : translate(lang, "monitor.fail2banStopped")}
                 </span>
               </li>
               <li className="flex items-center gap-2">
                 <Globe className="size-4 shrink-0 text-muted" />
                 <span>
-                  {lang === "vi" ? `Sao lưu: ${backupCount} tác vụ` : `Backups: ${backupCount} job(s)`}
+                  {translate(lang, "monitor.backupsBackupcountJobS", { backupCount })}
                 </span>
               </li>
             </ul>
@@ -836,7 +717,7 @@ export const MonitorView: React.FC = () => {
                 onClick={() => setActiveSection("audit")}
                 className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-item-hover"
               >
-                {lang === "vi" ? "Xem hết" : "View all"}
+                {translate(lang, "monitor.viewAll")}
               </button>
             </div>
             {auditLogs.length > 0 ? (
@@ -852,7 +733,7 @@ export const MonitorView: React.FC = () => {
               </div>
             ) : (
               <p className="mt-3 text-xs text-muted">
-                {lang === "vi" ? "Chưa có nhật ký thao tác nào." : "No recorded actions yet."}
+                {translate(lang, "monitor.noRecordedActionsYet")}
               </p>
             )}
           </section>
@@ -873,7 +754,7 @@ export const MonitorView: React.FC = () => {
               <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
                 <Terminal className="size-4 text-primary" />
                 <span>
-                  {lang === "vi" ? `Chạy lệnh trên ${server.name}` : `Run Command on ${server.name}`}
+                  {translate(lang, "monitor.runCommandOnName", { name: server.name })}
                 </span>
               </h3>
               <button
@@ -891,7 +772,7 @@ export const MonitorView: React.FC = () => {
                 autoFocus
                 value={quickCmd}
                 onChange={(e) => setQuickCmd(e.target.value)}
-                placeholder={lang === "vi" ? "Nhập lệnh shell..." : "Enter shell command..."}
+                placeholder={translate(lang, "monitor.enterShellCommand")}
                 className="h-10 flex-1 rounded-xl border border-border-strong bg-surface px-3.5 font-mono-code text-xs text-foreground outline-hidden focus:border-focus focus:ring-2 focus:ring-focus"
               />
               <button

@@ -46,6 +46,7 @@ const PRIMARY_ITEMS: NavItem[] = [
   { id: "terminal", key: "sec.terminal", icon: Terminal },
   { id: "files", key: "sec.files", icon: FolderOpen },
   { id: "docker", key: "sec.docker", icon: Container },
+  { id: "podman", key: "sec.podman", icon: Container },
   { id: "proxy", key: "sec.proxy", icon: Globe },
   { id: "security", key: "sec.security", icon: Shield },
   { id: "ai", key: "sec.ai", icon: Plug },
@@ -72,6 +73,7 @@ export const Sidebar: React.FC = () => {
     setSelectedServerId,
     metricsByServer,
     dockerCountByServer,
+    podmanCountByServer,
     openAddServerModal,
     deleteServerById,
     setHostKeyPrompt,
@@ -88,6 +90,9 @@ export const Sidebar: React.FC = () => {
 
   const selectedDockerCount = selectedServerId
     ? dockerCountByServer[selectedServerId]
+    : undefined;
+  const selectedPodmanCount = selectedServerId
+    ? podmanCountByServer[selectedServerId]
     : undefined;
 
   const onlineCount = servers.filter((s) => s.connected).length;
@@ -270,6 +275,8 @@ export const Sidebar: React.FC = () => {
                 ? String(servers.length)
                 : item.id === "docker" && selectedDockerCount !== undefined
                 ? String(selectedDockerCount)
+                : item.id === "podman" && selectedPodmanCount !== undefined
+                ? String(selectedPodmanCount)
                 : null;
 
             return (

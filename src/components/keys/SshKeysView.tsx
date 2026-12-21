@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useState } from "react";
 import { KeyRound, Plus, Copy, Trash2, Upload, Check, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
@@ -24,7 +25,7 @@ export const SshKeysView: React.FC = () => {
       setName("");
       pushToast(
         "success",
-        lang === "vi" ? `Đã tạo khóa Ed25519 "${rec.name}".` : `Created Ed25519 key "${rec.name}".`
+        translate(lang, "sshKeys.createdEd25519KeyName", { name: rec.name })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -45,9 +46,7 @@ export const SshKeysView: React.FC = () => {
       setPassphrase("");
       pushToast(
         "success",
-        lang === "vi"
-          ? `Đã nhập khóa "${rec.name}" (${rec.keyType}).`
-          : `Imported key "${rec.name}" (${rec.keyType}).`
+        translate(lang, "sshKeys.importedKeyNameKeytype", { name: rec.name, keyType: rec.keyType })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -62,18 +61,18 @@ export const SshKeysView: React.FC = () => {
       setCopiedId(id);
       pushToast(
         "info",
-        lang === "vi" ? "Đã chép public key." : "Public key copied."
+        translate(lang, "sshKeys.publicKeyCopied")
       );
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      pushToast("error", lang === "vi" ? "Không thể chép clipboard." : "Clipboard denied.");
+      pushToast("error", translate(lang, "sshKeys.clipboardDenied"));
     }
   };
 
   const handleDelete = async (id: string, keyName: string) => {
     const ok = await askConfirm({
-      title: lang === "vi" ? `Xóa khóa SSH "${keyName}"?` : `Delete SSH key "${keyName}"?`,
-      confirmLabel: lang === "vi" ? "Xóa" : "Delete",
+      title: translate(lang, "sshKeys.deleteSshKeyKeyname", { keyName }),
+      confirmLabel: translate(lang, "common.deleteServer"),
       danger: true,
     });
     if (!ok) return;
@@ -82,7 +81,7 @@ export const SshKeysView: React.FC = () => {
       await refreshSshKeys();
       pushToast(
         "info",
-        lang === "vi" ? `Đã xóa khóa "${keyName}".` : `Deleted key "${keyName}".`
+        translate(lang, "sshKeys.deletedKeyKeyname", { keyName })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -95,7 +94,7 @@ export const SshKeysView: React.FC = () => {
         <div className="flex items-center gap-2">
           <KeyRound className="size-4 text-primary" />
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Khóa SSH" : "SSH Keys"}
+            {translate(lang, "fw.tabKeys")}
           </h1>
           <span className="font-mono-code text-xs text-muted">({sshKeys.length})</span>
         </div>
@@ -106,14 +105,14 @@ export const SshKeysView: React.FC = () => {
             className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
           >
             <Upload className="size-3.5" />
-            {lang === "vi" ? "Nhập khóa" : "Import"}
+            {translate(lang, "sshKeys.import")}
           </button>
           <button
             onClick={() => setMode(mode === "generate" ? "none" : "generate")}
             className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
           >
             <KeyRound className="size-3.5" />
-            {lang === "vi" ? "Tạo Ed25519" : "New Ed25519"}
+            {translate(lang, "sshKeys.newEd25519")}
           </button>
         </div>
       </div>
@@ -124,11 +123,11 @@ export const SshKeysView: React.FC = () => {
           className="max-w-xl space-y-3.5 rounded-xl border border-border bg-surface p-4"
         >
           <h2 className="text-xs font-semibold text-foreground">
-            {lang === "vi" ? "Tạo cặp khóa Ed25519" : "New Ed25519 Keypair"}
+            {translate(lang, "sshKeys.newEd25519Keypair")}
           </h2>
           <div>
             <label className="mb-1 block text-xs text-muted">
-              {lang === "vi" ? "Tên khóa *" : "Key Label *"}
+              {translate(lang, "sshKeys.keyLabel")}
             </label>
             <input
               required
@@ -145,7 +144,7 @@ export const SshKeysView: React.FC = () => {
               onClick={() => setMode("none")}
               className="np-btn h-8 cursor-pointer rounded-lg px-3 text-xs"
             >
-              {lang === "vi" ? "Hủy" : "Cancel"}
+              {translate(lang, "common.cancel")}
             </button>
             <button
               type="submit"
@@ -153,7 +152,7 @@ export const SshKeysView: React.FC = () => {
               className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
             >
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-              {lang === "vi" ? "Tạo khóa" : "Generate"}
+              {translate(lang, "sshKeys.generate")}
             </button>
           </div>
         </form>
@@ -165,11 +164,11 @@ export const SshKeysView: React.FC = () => {
           className="max-w-2xl space-y-3.5 rounded-xl border border-border bg-surface p-4"
         >
           <h2 className="text-xs font-semibold text-foreground">
-            {lang === "vi" ? "Nhập Private Key (OpenSSH / PEM)" : "Import Private Key"}
+            {translate(lang, "sshKeys.importPrivateKey")}
           </h2>
           <div>
             <label className="mb-1 block text-xs text-muted">
-              {lang === "vi" ? "Tên khóa *" : "Key Label *"}
+              {translate(lang, "sshKeys.keyLabel")}
             </label>
             <input
               required
@@ -192,7 +191,7 @@ export const SshKeysView: React.FC = () => {
           </div>
           <div>
             <label className="mb-1 block text-xs text-muted">
-              {lang === "vi" ? "Passphrase (nếu có)" : "Passphrase (optional)"}
+              {translate(lang, "sshKeys.passphraseOptional")}
             </label>
             <input
               type="password"
@@ -207,7 +206,7 @@ export const SshKeysView: React.FC = () => {
               onClick={() => setMode("none")}
               className="np-btn h-8 cursor-pointer rounded-lg px-3 text-xs"
             >
-              {lang === "vi" ? "Hủy" : "Cancel"}
+              {translate(lang, "common.cancel")}
             </button>
             <button
               type="submit"
@@ -219,7 +218,7 @@ export const SshKeysView: React.FC = () => {
               ) : (
                 <Upload className="size-3.5" />
               )}
-              {lang === "vi" ? "Lưu vào két" : "Import"}
+              {translate(lang, "sshKeys.importLabel")}
             </button>
           </div>
         </form>
@@ -229,7 +228,7 @@ export const SshKeysView: React.FC = () => {
         <div className="rounded-xl border border-border bg-surface py-12 text-center">
           <KeyRound className="mx-auto mb-2.5 size-7 text-muted" />
           <div className="text-xs font-medium text-foreground">
-            {lang === "vi" ? "Chưa có khóa SSH nào." : "No SSH keys in vault."}
+            {translate(lang, "sshKeys.noSshKeysInVault")}
           </div>
         </div>
       ) : (
@@ -261,11 +260,11 @@ export const SshKeysView: React.FC = () => {
                     ) : (
                       <Copy className="size-3.5" />
                     )}
-                    {lang === "vi" ? "Chép Public Key" : "Copy Public Key"}
+                    {translate(lang, "sshKeys.copyPublicKey")}
                   </button>
                   <button
                     onClick={() => void handleDelete(k.id, k.name)}
-                    title={lang === "vi" ? "Xóa" : "Delete"}
+                    title={translate(lang, "common.deleteServer")}
                     className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-danger-bg hover:text-danger"
                   >
                     <Trash2 className="size-3.5" />

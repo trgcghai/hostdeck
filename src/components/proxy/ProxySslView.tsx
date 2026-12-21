@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   RefreshCw,
@@ -173,7 +174,7 @@ export const ProxySslView: React.FC = () => {
       const out = await api.cfTunnelInstallBinary(server.id);
       if (out.exitCode === 0) {
         await loadAll();
-        pushToast("success", lang === "vi" ? "Đã cài cloudflared." : "cloudflared installed.");
+        pushToast("success", translate(lang, "proxySsl.cloudflaredInstalled"));
       } else {
         pushToast("error", out.stderr || out.stdout || "Install failed");
       }
@@ -197,7 +198,7 @@ export const ProxySslView: React.FC = () => {
         setCfToken("");
         setCfTokenModalOpen(false);
         await loadAll();
-        pushToast("success", lang === "vi" ? "Đã chạy Cloudflare Tunnel." : "Cloudflare Tunnel running.");
+        pushToast("success", translate(lang, "proxySsl.cloudflareTunnelRunning"));
       } else {
         pushToast("error", out.stderr || out.stdout || "Token setup failed");
       }
@@ -213,12 +214,10 @@ export const ProxySslView: React.FC = () => {
     if (
       action === "uninstall" &&
       !(await useAppStore.getState().askConfirm({
-        title: lang === "vi" ? "Gỡ cloudflared?" : "Uninstall cloudflared?",
+        title: translate(lang, "proxySsl.uninstallCloudflared"),
         message:
-          lang === "vi"
-            ? "Gỡ systemd service cloudflared trên VPS này."
-            : "Uninstall cloudflared service on this server.",
-        confirmLabel: lang === "vi" ? "Gỡ" : "Uninstall",
+          translate(lang, "proxySsl.uninstallCloudflaredServiceOnThisServer"),
+        confirmLabel: translate(lang, "agent.uninstall"),
         danger: true,
       }))
     ) {
@@ -262,7 +261,7 @@ export const ProxySslView: React.FC = () => {
       const out = await api.cfTunnelSaveConfig(server.id, targetPath, body);
       if (out.exitCode === 0) {
         await loadAll();
-        pushToast("success", lang === "vi" ? "Đã lưu & kiểm tra config.yml." : "Saved config.yml.");
+        pushToast("success", translate(lang, "proxySsl.savedConfigYml"));
       } else {
         pushToast("error", out.stderr || out.stdout);
       }
@@ -297,7 +296,7 @@ export const ProxySslView: React.FC = () => {
       const out = await api.proxyTestReload(server.id);
       if (out.exitCode === 0) {
         await loadAll();
-        pushToast("success", lang === "vi" ? "Đã lưu & reload Nginx." : "Saved & reloaded Nginx.");
+        pushToast("success", translate(lang, "proxySsl.savedReloadedNginx"));
       } else {
         pushToast("error", out.stderr || out.stdout || "nginx -t failed");
       }
@@ -499,14 +498,12 @@ export const ProxySslView: React.FC = () => {
                   ? "Online"
                   : cf.installed
                   ? "Offline"
-                  : lang === "vi"
-                  ? "Chưa cài"
-                  : "Not installed"}
+                  : translate(lang, "agent.notInstalled")}
               </StatusBadge>
               {cf.version && <span className="font-mono-code text-[11px] text-muted">{cf.version}</span>}
               {cf.activeConnections > 0 && (
                 <span className="text-[11px] text-muted">
-                  · {cf.activeConnections} {lang === "vi" ? "kết nối" : "conn"}
+                  · {cf.activeConnections} {translate(lang, "proxySsl.conn")}
                   {cf.edgeLocations.length > 0 ? ` (${cf.edgeLocations.join(", ")})` : ""}
                 </span>
               )}
@@ -558,7 +555,7 @@ export const ProxySslView: React.FC = () => {
                 ) : (
                   <Download className="size-3.5" />
                 )}
-                <span>{lang === "vi" ? "Cài cloudflared" : "Install cloudflared"}</span>
+                <span>{translate(lang, "proxySsl.installCloudflared")}</span>
               </button>
             )}
 
@@ -568,7 +565,7 @@ export const ProxySslView: React.FC = () => {
               className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
             >
               <KeyRound className="size-3.5" />
-              <span>{cf?.serviceInstalled ? (lang === "vi" ? "Đổi Token" : "Update Token") : (lang === "vi" ? "Gắn Token" : "Connect Token")}</span>
+              <span>{cf?.serviceInstalled ? (translate(lang, "proxySsl.updateToken")) : (translate(lang, "proxySsl.connectToken"))}</span>
             </button>
 
             <button
@@ -614,12 +611,10 @@ export const ProxySslView: React.FC = () => {
               >
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Cloud className="size-4 text-primary" />
-                  <span>{lang === "vi" ? "Kết nối Cloudflare Tunnel" : "Connect Cloudflare Tunnel"}</span>
+                  <span>{translate(lang, "proxySsl.connectCloudflareTunnel")}</span>
                 </div>
                 <p className="text-xs text-muted">
-                  {lang === "vi"
-                    ? "Dán token (hoặc cả lệnh cloudflared service install ...) từ Cloudflare Zero Trust → Networks → Tunnels."
-                    : "Paste your tunnel token (or full install command) from Cloudflare Zero Trust → Tunnels."}
+                  {translate(lang, "proxySsl.pasteYourTunnelTokenOrFullInstallCommand")}
                 </p>
                 <textarea
                   rows={3}
@@ -640,7 +635,7 @@ export const ProxySslView: React.FC = () => {
                     ) : (
                       <Play className="size-3.5" />
                     )}
-                    <span>{lang === "vi" ? "Cài & Chạy Tunnel" : "Install & Start"}</span>
+                    <span>{translate(lang, "proxySsl.installStart")}</span>
                   </button>
                 </div>
               </form>
@@ -665,7 +660,7 @@ export const ProxySslView: React.FC = () => {
                       className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-danger-bg hover:text-danger"
                     >
                       <Trash2 className="size-3.5" />
-                      <span>{lang === "vi" ? "Gỡ service" : "Uninstall"}</span>
+                      <span>{translate(lang, "proxySsl.uninstall")}</span>
                     </button>
                   )}
                 </div>
@@ -673,7 +668,7 @@ export const ProxySslView: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-background p-2.5">
                     <div className="text-[11px] text-muted">
-                      {lang === "vi" ? "Trạng thái" : "State"}
+                      {translate(lang, "containers.state")}
                     </div>
                     <div className="mt-0.5 font-medium text-foreground">{cf.serviceState}</div>
                   </div>
@@ -691,9 +686,7 @@ export const ProxySslView: React.FC = () => {
 
                 {cf.mode === "token" && (
                   <p className="text-xs text-muted">
-                    {lang === "vi"
-                      ? "Route domain (Public Hostname → localhost:port) được cấu hình trực tiếp trên Cloudflare Zero Trust Dashboard."
-                      : "Public Hostname routes are managed in Cloudflare Zero Trust Dashboard."}
+                    {translate(lang, "proxySsl.publicHostnameRoutesAreManagedInCloudflareZero")}
                   </p>
                 )}
               </div>
@@ -753,7 +746,7 @@ export const ProxySslView: React.FC = () => {
                     className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium"
                   >
                     <Plus className="size-3.5" />
-                    <span>{lang === "vi" ? "Thêm" : "Add"}</span>
+                    <span>{translate(lang, "alerts.add")}</span>
                   </button>
                 </form>
               </div>
@@ -834,7 +827,7 @@ export const ProxySslView: React.FC = () => {
                   ) : (
                     <Save className="size-3" />
                   )}
-                  <span>{lang === "vi" ? "Lưu & Kiểm tra" : "Save & Validate"}</span>
+                  <span>{translate(lang, "proxySsl.saveValidate")}</span>
                 </button>
               )}
             </div>
@@ -843,9 +836,7 @@ export const ProxySslView: React.FC = () => {
               {cfRightTab === "logs" ? (
                 <pre className="term-panel flex-1 overflow-auto whitespace-pre-wrap rounded-lg p-3 font-mono-code text-[11px] leading-relaxed">
                   {cfLogs.trim() ||
-                    (lang === "vi"
-                      ? "Chưa có log cloudflared."
-                      : "No cloudflared logs yet.")}
+                    (translate(lang, "proxySsl.noCloudflaredLogsYet"))}
                 </pre>
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -969,12 +960,8 @@ export const ProxySslView: React.FC = () => {
                     <tr>
                       <td colSpan={4} className="py-10 text-center text-xs text-muted">
                         {overview?.nginxInstalled
-                          ? lang === "vi"
-                            ? "Chưa có site Nginx nào."
-                            : "No Nginx sites."
-                          : lang === "vi"
-                          ? "VPS chưa cài Nginx."
-                          : "Nginx not installed."}
+                          ? translate(lang, "proxySsl.noNginxSites")
+                          : translate(lang, "proxySsl.nginxNotInstalled")}
                       </td>
                     </tr>
                   )}
@@ -1001,7 +988,7 @@ export const ProxySslView: React.FC = () => {
                   <button
                     onClick={async () => {
                       const ok = await useAppStore.getState().askConfirm({
-                        title: lang === "vi" ? `Xóa ${selectedSite.name}?` : `Delete ${selectedSite.name}?`,
+                        title: translate(lang, "proxySsl.deleteName", { name: selectedSite.name }),
                         confirmLabel: t("common.delete"),
                         danger: true,
                       });
@@ -1097,7 +1084,7 @@ export const ProxySslView: React.FC = () => {
                             disabled={issuingSsl}
                             className="np-btn-primary h-8 cursor-pointer rounded-lg px-3 text-xs font-medium"
                           >
-                            {issuingSsl ? "..." : lang === "vi" ? "Cấp SSL" : "Issue SSL"}
+                            {issuingSsl ? "..." : translate(lang, "proxySsl.issueSsl")}
                           </button>
                         </div>
                       </div>
@@ -1159,7 +1146,7 @@ export const ProxySslView: React.FC = () => {
               </>
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-muted">
-                {lang === "vi" ? "Chọn một site bên trái." : "Select a site on the left."}
+                {translate(lang, "proxySsl.selectASiteOnTheLeft")}
               </div>
             )}
           </div>
@@ -1179,7 +1166,7 @@ export const ProxySslView: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-foreground">
-                {lang === "vi" ? "Gắn Cloudflare Tunnel Token" : "Cloudflare Tunnel Token"}
+                {translate(lang, "proxySsl.cloudflareTunnelToken")}
               </h3>
               <button
                 type="button"
@@ -1212,7 +1199,7 @@ export const ProxySslView: React.FC = () => {
                 className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
               >
                 {cfBusy === "token" && <Loader2 className="size-3.5 animate-spin" />}
-                <span>{lang === "vi" ? "Lưu & Chạy" : "Install & Run"}</span>
+                <span>{translate(lang, "proxySsl.installRun")}</span>
               </button>
             </div>
           </form>

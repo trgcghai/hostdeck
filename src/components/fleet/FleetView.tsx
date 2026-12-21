@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useMemo, useState } from "react";
 import {
   Plus,
@@ -129,7 +130,7 @@ export const FleetView: React.FC = () => {
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="seg-track inline-flex self-start rounded-lg p-0.5" role="tablist">
           {[
-            { id: "all" as const, label: `${lang === "vi" ? "Tất cả" : "All"} ${servers.length}` },
+            { id: "all" as const, label: `${translate(lang, "proxy.all")} ${servers.length}` },
             { id: "online" as const, label: `Online ${onlineCount}` },
             { id: "offline" as const, label: `Offline ${offlineCount}` },
           ].map((tab) => (
@@ -157,7 +158,7 @@ export const FleetView: React.FC = () => {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={lang === "vi" ? "Tìm VPS..." : "Search..."}
+              placeholder={translate(lang, "fleet.search")}
               className="h-9 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-xs text-foreground placeholder:text-muted outline-hidden transition-colors focus:border-focus"
             />
           </div>
@@ -169,7 +170,7 @@ export const FleetView: React.FC = () => {
               className="w-36"
               options={groups.map((g) => ({
                 value: g,
-                label: g === "ALL" ? (lang === "vi" ? "Tất cả nhóm" : "All groups") : g,
+                label: g === "ALL" ? (translate(lang, "fleet.allGroups")) : g,
               }))}
             />
           )}
@@ -177,12 +178,12 @@ export const FleetView: React.FC = () => {
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            title={lang === "vi" ? "Nhập hàng loạt từ ~/.ssh/config" : "Import from ~/.ssh/config"}
+            title={translate(lang, "fleet.importFromSshConfig")}
             className="np-btn inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
           >
             <Download className="size-3.5" />
             <span className="hidden sm:inline">
-              {lang === "vi" ? "Nhập SSH Config" : "Import SSH"}
+              {translate(lang, "fleet.importSsh")}
             </span>
           </button>
         </div>
@@ -196,12 +197,8 @@ export const FleetView: React.FC = () => {
           </span>
           <p className="mt-3 text-sm font-medium text-foreground">
             {servers.length === 0
-              ? lang === "vi"
-                ? "Chưa có VPS nào"
-                : "No servers yet"
-              : lang === "vi"
-              ? "Không có kết quả"
-              : "No results"}
+              ? translate(lang, "fleet.noServersYet")
+              : translate(lang, "fleet.noResults")}
           </p>
           {servers.length === 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -238,8 +235,8 @@ export const FleetView: React.FC = () => {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs font-medium text-muted">
-                  <th className="px-4 py-2.5">{lang === "vi" ? "Máy chủ" : "Server"}</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">{lang === "vi" ? "Trạng thái" : "Status"}</th>
+                  <th className="px-4 py-2.5">{translate(lang, "fleet.server")}</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">{translate(lang, "fw.status")}</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">CPU · RAM</th>
                   <th className="hidden px-3 py-2.5 whitespace-nowrap 2xl:table-cell">OS</th>
                   <th className="px-4 py-2.5 text-right whitespace-nowrap"></th>
@@ -433,7 +430,7 @@ export const FleetView: React.FC = () => {
                       onClick={() => handleOpenNode(srv, "monitor")}
                       className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg bg-secondary px-3 text-xs font-medium text-foreground hover:bg-secondary-hover"
                     >
-                      {lang === "vi" ? "Mở" : "Open"}
+                      {translate(lang, "about.open")}
                     </button>
                     <button
                       type="button"

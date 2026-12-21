@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ShieldAlert, Terminal, FileCode2, Check, X, Server } from "lucide-react";
@@ -58,12 +59,8 @@ export const McpApprovalModal: React.FC = () => {
       pushToast(
         approved ? "info" : "warning",
         approved
-          ? lang === "vi"
-            ? `Đã cho phép ${current.tool}.`
-            : `Approved ${current.tool}.`
-          : lang === "vi"
-            ? `Đã từ chối ${current.tool}.`
-            : `Rejected ${current.tool}.`
+          ? translate(lang, "mcpApprovalModal.approvedTool", { tool: current.tool })
+          : translate(lang, "mcpApprovalModal.rejectedTool", { tool: current.tool })
       );
     } catch {
       setQueue((prev) => prev.filter((x) => x.id !== current.id));
@@ -85,7 +82,7 @@ export const McpApprovalModal: React.FC = () => {
             <ShieldAlert className="size-4.5 text-warning" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">
-                {lang === "vi" ? "Yêu cầu phê duyệt từ MCP" : "MCP Action Approval"}
+                {translate(lang, "mcpApprovalModal.mcpActionApproval")}
               </h2>
               <p className="text-[11px] text-muted">{current.summary}</p>
             </div>
@@ -117,7 +114,7 @@ export const McpApprovalModal: React.FC = () => {
           {current.command && (
             <div>
               <div className="mb-1 text-[11px] text-muted">
-                {lang === "vi" ? "Lệnh sẽ chạy:" : "Command to execute:"}
+                {translate(lang, "mcpApprovalModal.commandToExecute")}
               </div>
               <pre className="term-panel max-h-40 overflow-auto rounded-lg p-3 font-mono-code text-xs leading-relaxed whitespace-pre-wrap break-all">
                 {current.command}
@@ -128,9 +125,7 @@ export const McpApprovalModal: React.FC = () => {
           {current.path && (
             <div>
               <div className="mb-1 text-[11px] text-muted">
-                {lang === "vi"
-                  ? "Tệp sẽ ghi (tự chụp bản sao lưu Time Machine trước):"
-                  : "File to write (auto Time Machine backup before save):"}
+                {translate(lang, "mcpApprovalModal.fileToWriteAutoTimeMachineBackupBefore")}
               </div>
               <div className="rounded-lg bg-secondary px-3 py-1.5 font-mono-code text-xs text-foreground">
                 {current.path}
@@ -153,7 +148,7 @@ export const McpApprovalModal: React.FC = () => {
             className="np-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
           >
             <X className="size-3.5" />
-            <span>{lang === "vi" ? "Từ chối" : "Reject"}</span>
+            <span>{translate(lang, "mcpApprovalModal.reject")}</span>
           </button>
           <button
             type="button"
@@ -162,7 +157,7 @@ export const McpApprovalModal: React.FC = () => {
             className="np-btn-primary inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-xs font-medium"
           >
             <Check className="size-3.5" />
-            <span>{lang === "vi" ? "Cho phép chạy" : "Approve & Run"}</span>
+            <span>{translate(lang, "mcpApprovalModal.approveRun")}</span>
           </button>
         </div>
       </div>

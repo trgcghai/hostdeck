@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect, useState } from "react";
 import { Trash2, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
@@ -41,14 +42,10 @@ export const DeleteServerModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="delete-server-title" className="text-sm font-semibold text-foreground">
-          {lang === "vi"
-            ? `Xóa ${deleteConfirmServer.name}?`
-            : `Delete ${deleteConfirmServer.name}?`}
+          {translate(lang, "proxySsl.deleteName", { name: deleteConfirmServer.name })}
         </h2>
         <p className="mt-1.5 text-xs text-muted">
-          {lang === "vi"
-            ? "Chỉ xóa khỏi danh sách, không ảnh hưởng tới VPS."
-            : "Removes it from Hostdeck only. Your VPS is untouched."}
+          {translate(lang, "deleteServerModal.removesItFromHostdeckOnlyYourVpsIs")}
         </p>
 
         <div className="mt-5 flex items-center justify-end gap-2">
@@ -58,7 +55,7 @@ export const DeleteServerModal: React.FC = () => {
             onClick={cancelDeleteServer}
             className="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg bg-secondary px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary-hover disabled:opacity-50"
           >
-            {lang === "vi" ? "Hủy" : "Cancel"}
+            {translate(lang, "common.cancel")}
           </button>
           <button
             type="button"
@@ -67,7 +64,7 @@ export const DeleteServerModal: React.FC = () => {
             className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-danger-bg px-3 text-xs font-medium text-danger transition-colors hover:bg-danger-bg-hover disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-            <span>{lang === "vi" ? "Xóa" : "Delete"}</span>
+            <span>{translate(lang, "common.deleteServer")}</span>
           </button>
         </div>
       </div>

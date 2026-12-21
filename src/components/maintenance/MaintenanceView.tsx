@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Wrench,
@@ -262,16 +263,12 @@ export const MaintenanceView: React.FC = () => {
         <div className="max-w-sm rounded-xl border border-border bg-surface p-7">
           <Wrench className="mx-auto mb-3 size-8 text-muted" />
           <h3 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Cron & Công thức" : "Cron & Playbooks"}
+            {translate(lang, "sec.maintenance")}
           </h3>
           <p className="mt-1 text-xs text-muted">
             {server
-              ? lang === "vi"
-                ? `${server.name} đang offline.`
-                : `${server.name} is offline.`
-              : lang === "vi"
-                ? "Chọn một VPS bên trái."
-                : "Select a server on the left."}
+              ? translate(lang, "diagnostics.nameIsOffline", { name: server.name })
+              : translate(lang, "common.selectServer")}
           </p>
           {server && (
             <button
@@ -281,7 +278,7 @@ export const MaintenanceView: React.FC = () => {
               className="np-btn-primary mt-4 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
             >
               {connecting ? <Loader2 className="size-3.5 animate-spin" /> : <Plug className="size-3.5" />}
-              <span>{lang === "vi" ? "Kết nối" : "Connect"}</span>
+              <span>{translate(lang, "common.connectSsh")}</span>
             </button>
           )}
         </div>
@@ -298,7 +295,7 @@ export const MaintenanceView: React.FC = () => {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="flex items-center gap-2.5">
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Cron & Công thức" : "Cron & Playbooks"}
+            {translate(lang, "sec.maintenance")}
           </h1>
           <span className="text-xs text-muted">{server.name}</span>
         </div>
@@ -306,9 +303,9 @@ export const MaintenanceView: React.FC = () => {
         <div className="seg-track inline-flex rounded-lg p-0.5 text-xs">
           {[
             { id: "cron" as const, label: "Cron", icon: Clock },
-            { id: "packages" as const, label: lang === "vi" ? "Gói" : "Packages", icon: Package },
-            { id: "disk" as const, label: lang === "vi" ? "Ổ đĩa & Swap" : "Disk & Swap", icon: HardDrive },
-            { id: "playbooks" as const, label: lang === "vi" ? "Công thức" : "Playbooks", icon: Terminal },
+            { id: "packages" as const, label: translate(lang, "maintenance.packages"), icon: Package },
+            { id: "disk" as const, label: translate(lang, "maintenance.diskSwap"), icon: HardDrive },
+            { id: "playbooks" as const, label: translate(lang, "maintenance.playbooks"), icon: Terminal },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -338,7 +335,7 @@ export const MaintenanceView: React.FC = () => {
             <form onSubmit={handleAddCron} className="space-y-3 rounded-xl border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
-                  {lang === "vi" ? "Thêm lịch Cron" : "Add Cron Job"}
+                  {translate(lang, "maintenance.addCronJob")}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {CRON_PRESETS.map((p) => (
@@ -357,7 +354,7 @@ export const MaintenanceView: React.FC = () => {
               <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-12">
                 <div className="sm:col-span-3">
                   <label className="mb-1 block text-[11px] text-muted">
-                    {lang === "vi" ? "Lịch chạy *" : "Schedule *"}
+                    {translate(lang, "maintenance.schedule")}
                   </label>
                   <input
                     required
@@ -369,7 +366,7 @@ export const MaintenanceView: React.FC = () => {
                 </div>
                 <div className="sm:col-span-5">
                   <label className="mb-1 block text-[11px] text-muted">
-                    {lang === "vi" ? "Lệnh *" : "Command *"}
+                    {translate(lang, "maintenance.command")}
                   </label>
                   <input
                     required
@@ -381,7 +378,7 @@ export const MaintenanceView: React.FC = () => {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-[11px] text-muted">
-                    {lang === "vi" ? "Ghi chú" : "Label"}
+                    {translate(lang, "maintenance.label")}
                   </label>
                   <input
                     value={newComment}
@@ -397,7 +394,7 @@ export const MaintenanceView: React.FC = () => {
                     className="np-btn-primary inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium"
                   >
                     <Plus className="size-3.5" />
-                    <span>{lang === "vi" ? "Thêm" : "Add"}</span>
+                    <span>{translate(lang, "alerts.add")}</span>
                   </button>
                 </div>
               </div>
@@ -422,17 +419,17 @@ export const MaintenanceView: React.FC = () => {
               <table className="w-full text-xs">
                 <thead className="border-b border-border text-[11px] text-muted">
                   <tr>
-                    <th className="py-2 pl-4 text-left font-medium">{lang === "vi" ? "Trạng thái" : "State"}</th>
-                    <th className="py-2 text-left font-medium">{lang === "vi" ? "Lịch" : "Schedule"}</th>
-                    <th className="py-2 text-left font-medium">{lang === "vi" ? "Lệnh" : "Command"}</th>
-                    <th className="py-2 pr-4 text-right font-medium">{lang === "vi" ? "Thao tác" : "Actions"}</th>
+                    <th className="py-2 pl-4 text-left font-medium">{translate(lang, "containers.state")}</th>
+                    <th className="py-2 text-left font-medium">{translate(lang, "maintenance.scheduleLabel")}</th>
+                    <th className="py-2 text-left font-medium">{translate(lang, "maintenance.commandLabel")}</th>
+                    <th className="py-2 pr-4 text-right font-medium">{translate(lang, "containers.actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {cronJobs.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="py-8 text-center text-muted">
-                        {lang === "vi" ? "Chưa có tác vụ Cron nào." : "No cron jobs configured."}
+                        {translate(lang, "maintenance.noCronJobsConfigured")}
                       </td>
                     </tr>
                   ) : (
@@ -449,8 +446,8 @@ export const MaintenanceView: React.FC = () => {
                               void saveCronList(
                                 next,
                                 job.enabled
-                                  ? lang === "vi" ? "Đã tạm dừng Cron." : "Paused."
-                                  : lang === "vi" ? "Đã bật Cron." : "Enabled."
+                                  ? translate(lang, "maintenance.paused")
+                                  : translate(lang, "maintenance.enabled")
                               );
                             }}
                             className={`cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-medium ${
@@ -459,7 +456,7 @@ export const MaintenanceView: React.FC = () => {
                                 : "bg-secondary text-muted"
                             }`}
                           >
-                            {job.enabled ? (lang === "vi" ? "Đang bật" : "Active") : (lang === "vi" ? "Tạm dừng" : "Paused")}
+                            {job.enabled ? (translate(lang, "maintenance.active")) : (translate(lang, "maintenance.pausedLabel"))}
                           </button>
                         </td>
                         <td className="whitespace-nowrap py-2.5">
@@ -486,7 +483,7 @@ export const MaintenanceView: React.FC = () => {
                               type="button"
                               disabled={busyCron}
                               onClick={() => void handleRunCronNow(job.command)}
-                              title={lang === "vi" ? "Chạy ngay" : "Run now"}
+                              title={translate(lang, "maintenance.runNow")}
                               className="cursor-pointer rounded-md p-1.5 text-success hover:bg-success-bg"
                             >
                               <Play className="size-3.5" />
@@ -496,9 +493,9 @@ export const MaintenanceView: React.FC = () => {
                               disabled={busyCron}
                               onClick={() => {
                                 const next = cronJobs.filter((_, i) => i !== idx);
-                                void saveCronList(next, lang === "vi" ? "Đã xóa Cron." : "Deleted.");
+                                void saveCronList(next, translate(lang, "maintenance.deleted"));
                               }}
-                              title={lang === "vi" ? "Xóa" : "Delete"}
+                              title={translate(lang, "common.deleteServer")}
                               className="cursor-pointer rounded-md p-1.5 text-muted hover:bg-danger-bg hover:text-danger"
                             >
                               <Trash2 className="size-3.5" />
@@ -548,17 +545,17 @@ export const MaintenanceView: React.FC = () => {
                     </span>
                     <span>
                       {pkgStatus?.upgradable.length ?? 0}{" "}
-                      {lang === "vi" ? "gói có bản cập nhật" : "upgradable"}
+                      {translate(lang, "maintenance.upgradable")}
                     </span>
                     {securityPkgCount > 0 && (
                       <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[10px] text-danger">
-                        {securityPkgCount} {lang === "vi" ? "bảo mật" : "security"}
+                        {securityPkgCount} {translate(lang, "maintenance.security")}
                       </span>
                     )}
                     {pkgStatus?.rebootRequired && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warning">
                         <AlertTriangle className="size-3" />{" "}
-                        {lang === "vi" ? "Cần khởi động lại" : "Reboot required"}
+                        {translate(lang, "maintenance.rebootRequired")}
                       </span>
                     )}
                   </div>
@@ -573,7 +570,7 @@ export const MaintenanceView: React.FC = () => {
                   className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
                 >
                   <RefreshCw className={`size-3.5 ${loadingPkgs || upgradingPkgs ? "animate-spin" : ""}`} />
-                  <span>{lang === "vi" ? "Kiểm tra" : "Check"}</span>
+                  <span>{translate(lang, "maintenance.check")}</span>
                 </button>
                 <button
                   type="button"
@@ -587,7 +584,7 @@ export const MaintenanceView: React.FC = () => {
                     <Power className="size-3.5" />
                   )}
                   <span>
-                    {lang === "vi" ? "Cập nhật tất cả" : "Upgrade All"} ({pkgStatus?.upgradable.length ?? 0})
+                    {translate(lang, "maintenance.upgradeAll")} ({pkgStatus?.upgradable.length ?? 0})
                   </span>
                 </button>
               </div>
@@ -597,10 +594,10 @@ export const MaintenanceView: React.FC = () => {
               <table className="w-full text-xs">
                 <thead className="border-b border-border text-[11px] text-muted">
                   <tr>
-                    <th className="py-2.5 pl-4 text-left font-medium">{lang === "vi" ? "Tên gói" : "Package"}</th>
-                    <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Loại" : "Type"}</th>
-                    <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Hiện tại" : "Current"}</th>
-                    <th className="py-2.5 pr-4 text-left font-medium">{lang === "vi" ? "Bản mới" : "Available"}</th>
+                    <th className="py-2.5 pl-4 text-left font-medium">{translate(lang, "maintenance.package")}</th>
+                    <th className="py-2.5 text-left font-medium">{translate(lang, "backup.type")}</th>
+                    <th className="py-2.5 text-left font-medium">{translate(lang, "maintenance.current")}</th>
+                    <th className="py-2.5 pr-4 text-left font-medium">{translate(lang, "maintenance.available")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-mono-code">
@@ -608,7 +605,7 @@ export const MaintenanceView: React.FC = () => {
                     <tr>
                       <td colSpan={4} className="py-10 text-center font-sans text-success">
                         <CheckCircle2 className="mr-1.5 inline size-4" />
-                        {lang === "vi" ? "Hệ thống đã cập nhật mới nhất." : "All packages up to date."}
+                        {translate(lang, "maintenance.allPackagesUpToDate")}
                       </td>
                     </tr>
                   ) : (
@@ -618,11 +615,11 @@ export const MaintenanceView: React.FC = () => {
                         <td className="py-2.5 font-sans">
                           {pkg.isSecurity ? (
                             <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[10px] font-semibold text-danger">
-                              {lang === "vi" ? "Bảo mật" : "Security"}
+                              {translate(lang, "dash.securityFirewall")}
                             </span>
                           ) : (
                             <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted">
-                              {lang === "vi" ? "Thường" : "Standard"}
+                              {translate(lang, "maintenance.standard")}
                             </span>
                           )}
                         </td>
@@ -655,7 +652,7 @@ export const MaintenanceView: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-xs font-semibold text-foreground">
                   <HardDrive className="size-4 text-warning" />
-                  <span>{lang === "vi" ? "Dung lượng thư mục" : "Disk Usage"}</span>
+                  <span>{translate(lang, "maintenance.diskUsage")}</span>
                 </h3>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -664,7 +661,7 @@ export const MaintenanceView: React.FC = () => {
                     disabled={diskPath === "/"}
                     className="np-btn inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs disabled:opacity-40"
                   >
-                    <ArrowUp className="size-3" /> {lang === "vi" ? "Lên" : "Up"}
+                    <ArrowUp className="size-3" /> {translate(lang, "maintenance.up")}
                   </button>
                   <button
                     type="button"
@@ -684,8 +681,8 @@ export const MaintenanceView: React.FC = () => {
                 {diskEntries.length === 0 ? (
                   <div className="py-8 text-center text-xs text-muted">
                     {loadingDisk
-                      ? lang === "vi" ? "Đang tính dung lượng..." : "Calculating..."
-                      : lang === "vi" ? "Không có thư mục con." : "No subdirectories."}
+                      ? translate(lang, "maintenance.calculating")
+                      : translate(lang, "maintenance.noSubdirectories")}
                   </div>
                 ) : (
                   diskEntries.map((d) => (
@@ -718,7 +715,7 @@ export const MaintenanceView: React.FC = () => {
             <div className="space-y-4 lg:col-span-5">
               <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
                 <h3 className="text-xs font-semibold text-foreground">
-                  {lang === "vi" ? "Hostname & Múi giờ" : "Hostname & Timezone"}
+                  {translate(lang, "maintenance.hostnameTimezone")}
                 </h3>
                 <div className="space-y-3">
                   <div>
@@ -746,14 +743,14 @@ export const MaintenanceView: React.FC = () => {
                         }}
                         className="np-btn inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-3 text-xs font-medium"
                       >
-                        <Save className="size-3.5" /> {lang === "vi" ? "Lưu" : "Apply"}
+                        <Save className="size-3.5" /> {translate(lang, "maintenance.apply")}
                       </button>
                     </div>
                   </div>
 
                   <div>
                     <label className="mb-1 block text-[11px] text-muted">
-                      {lang === "vi" ? "Múi giờ (vd: Asia/Ho_Chi_Minh)" : "Timezone (e.g. UTC)"}
+                      {translate(lang, "maintenance.timezoneEGUtc")}
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -778,7 +775,7 @@ export const MaintenanceView: React.FC = () => {
                         }}
                         className="np-btn inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-3 text-xs font-medium"
                       >
-                        <Save className="size-3.5" /> {lang === "vi" ? "Lưu" : "Apply"}
+                        <Save className="size-3.5" /> {translate(lang, "maintenance.apply")}
                       </button>
                     </div>
                   </div>
@@ -838,7 +835,7 @@ export const MaintenanceView: React.FC = () => {
                     }}
                     className="np-btn-primary h-8 flex-1 cursor-pointer rounded-lg px-3 text-xs font-medium"
                   >
-                    {lang === "vi" ? "Tạo /swapfile" : "Create /swapfile"}
+                    {translate(lang, "maintenance.createSwapfile")}
                   </button>
                 </div>
               </div>

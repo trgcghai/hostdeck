@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -31,24 +32,6 @@ import { StatusBadge } from "../ui/Primitives";
 type ClientSnippetKind = "http" | "claude-desktop" | "claude-code";
 type PermissionMode = "read_only" | "ask" | "full";
 
-const TOOL_VI_DESC: Record<string, string> = {
-  list_servers: "Liệt kê danh sách VPS và trạng thái kết nối",
-  connect_server: "Kết nối SSH tới VPS offline (giữ xác thực TOFU)",
-  get_metrics: "Đọc CPU, RAM, ổ đĩa, mạng và tiến trình",
-  read_logs: "Đọc dịch vụ lỗi và log journalctl gần nhất",
-  list_services: "Liệt kê và lọc dịch vụ systemd",
-  pm2_list: "Xem danh sách app PM2 (CPU, RAM, uptime, restart)",
-  pm2_logs: "Đọc log gần nhất của app PM2",
-  pm2_action: "Reload / Restart / Stop / Start / Flush log PM2",
-  docker_overview: "Xem container, image, volume và Compose stack",
-  docker_logs: "Đọc log gần nhất của container Docker",
-  cf_tunnel_status: "Xem trạng thái Cloudflare Tunnel, POP và route",
-  list_ports: "Liệt kê cổng TCP/UDP đang mở (ss -tulpn)",
-  sftp_list_dir: "Liệt kê thư mục và tệp tin trên VPS",
-  sftp_read_file: "Đọc nội dung tệp cấu hình / văn bản",
-  sftp_write_file: "Ghi tệp trên VPS (tự chụp sao lưu trước khi ghi)",
-  exec_command: "Chạy lệnh shell qua SSH (có Command Guard bảo vệ)",
-};
 
 export const AiOpsView: React.FC = () => {
   const { lang, hideIps, pushToast, askConfirm } = useAppStore();
@@ -106,7 +89,7 @@ export const AiOpsView: React.FC = () => {
 
   const copyText = async (text: string, msg?: string) => {
     await navigator.clipboard.writeText(text);
-    pushToast("info", msg || (lang === "vi" ? "Đã sao chép." : "Copied."));
+    pushToast("info", msg || (translate(lang, "about.copied")));
   };
 
   const currentMode: PermissionMode =
@@ -124,7 +107,7 @@ export const AiOpsView: React.FC = () => {
       if (status.running) {
         const st = await api.mcpLocalStop();
         setStatus(st);
-        pushToast("info", lang === "vi" ? "Đã tắt MCP Server." : "MCP Server stopped.");
+        pushToast("info", translate(lang, "aiOps.mcpServerStopped"));
       } else {
         const port = Math.min(65535, Math.max(1024, Number(portInput) || 39281));
         const st = await api.mcpLocalStart(port, currentMode !== "read_only", currentMode);
@@ -143,12 +126,10 @@ export const AiOpsView: React.FC = () => {
     if (!status || currentMode === next) return;
     if (next === "full") {
       const ok = await askConfirm({
-        title: lang === "vi" ? "Bật chạy lệnh tự động (không hỏi)?" : "Enable full auto-exec?",
+        title: translate(lang, "aiOps.enableFullAutoExec"),
         message:
-          lang === "vi"
-            ? "AI kết nối qua MCP sẽ tự chạy exec_command, sftp_write_file và pm2_action mà không bật hộp thoại xác nhận (Command Guard vẫn chặn các lệnh phá máy)."
-            : "Connected MCP agents can execute shell commands and write files without prompting (Command Guard still blocks destructive commands).",
-        confirmLabel: lang === "vi" ? "Bật toàn quyền" : "Enable Full",
+          translate(lang, "aiOps.connectedMcpAgentsCanExecuteShellCommandsAnd"),
+        confirmLabel: translate(lang, "aiOps.enableFull"),
         danger: true,
       });
       if (!ok) return;
@@ -174,12 +155,10 @@ export const AiOpsView: React.FC = () => {
 
   const handleRotateToken = async () => {
     const ok = await askConfirm({
-      title: lang === "vi" ? "Đổi Bearer Token?" : "Rotate Bearer Token?",
+      title: translate(lang, "aiOps.rotateBearerToken"),
       message:
-        lang === "vi"
-          ? "Token cũ sẽ ngừng hoạt động ngay. Bạn cần dán lại cấu hình mới vào IDE/Agent đang kết nối."
-          : "The current token will stop working immediately. Re-paste the updated config in your IDE/agent.",
-      confirmLabel: lang === "vi" ? "Đổi token" : "Rotate",
+        translate(lang, "aiOps.theCurrentTokenWillStopWorkingImmediatelyRe"),
+      confirmLabel: translate(lang, "aiOps.rotate"),
       danger: true,
     });
     if (!ok) return;
@@ -187,7 +166,7 @@ export const AiOpsView: React.FC = () => {
       const st = await api.mcpLocalRegenerateToken();
       setStatus(st);
       setTestResult(null);
-      pushToast("info", lang === "vi" ? "Đã tạo Bearer Token mới." : "Bearer token rotated.");
+      pushToast("info", translate(lang, "aiOps.bearerTokenRotated"));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     }
@@ -219,18 +198,16 @@ export const AiOpsView: React.FC = () => {
 
   const handleRollbackBackup = async (backupId: string) => {
     const ok = await askConfirm({
-      title: lang === "vi" ? "Khôi phục phiên bản tệp trước khi AI sửa?" : "Rollback file to snapshot?",
+      title: translate(lang, "aiOps.rollbackFileToSnapshot"),
       message:
-        lang === "vi"
-          ? "Hostdeck sẽ ghi lại nội dung tệp cũ từ bản chụp Time Machine lên VPS."
-          : "Hostdeck will restore the previous file content from its Time Machine backup.",
-      confirmLabel: lang === "vi" ? "Khôi phục" : "Restore",
+        translate(lang, "aiOps.hostdeckWillRestoreThePreviousFileContentFrom"),
+      confirmLabel: translate(lang, "aiOps.restore"),
     });
     if (!ok) return;
     setRestoringBackup(true);
     try {
       await api.restoreConfigBackup(backupId);
-      pushToast("success", lang === "vi" ? "Đã khôi phục tệp thành công." : "File restored.");
+      pushToast("success", translate(lang, "aiOps.fileRestored"));
       setSelectedCall(null);
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -243,7 +220,7 @@ export const AiOpsView: React.FC = () => {
     return (
       <div className="flex h-full items-center justify-center gap-2 text-xs text-muted">
         <Loader2 className="size-4 animate-spin text-primary" />
-        <span>{lang === "vi" ? "Đang tải MCP Server..." : "Loading MCP Server..."}</span>
+        <span>{translate(lang, "aiOps.loadingMcpServer")}</span>
       </div>
     );
   }
@@ -293,23 +270,17 @@ export const AiOpsView: React.FC = () => {
 
   const snippetHint =
     snippetKind === "http"
-      ? lang === "vi"
-        ? "Dán vào mcp_config.json (Antigravity) hoặc .cursor/mcp.json (Cursor)."
-        : "Paste into mcp_config.json (Antigravity) or .cursor/mcp.json (Cursor)."
+      ? translate(lang, "aiOps.pasteIntoMcpConfigJsonAntigravityOrCursor")
       : snippetKind === "claude-desktop"
-        ? lang === "vi"
-          ? "Dán vào claude_desktop_config.json của Claude Desktop (cần Node.js)."
-          : "Paste into Claude Desktop's claude_desktop_config.json (requires Node.js)."
-        : lang === "vi"
-          ? "Chạy trực tiếp trong terminal để thêm Hostdeck vào Claude Code."
-          : "Run directly in your terminal to register Hostdeck in Claude Code.";
+        ? translate(lang, "aiOps.pasteIntoClaudeDesktopSClaudeDesktopConfig")
+        : translate(lang, "aiOps.runDirectlyInYourTerminalToRegisterHostdeck");
 
   const toolItems: McpExposedTool[] =
     status.exposedToolDetails && status.exposedToolDetails.length > 0
       ? status.exposedToolDetails
       : status.exposedTools.map((name) => ({
           name,
-          description: TOOL_VI_DESC[name] ?? "",
+          description: "",
           write: name === "exec_command" || name === "sftp_write_file" || name === "pm2_action",
         }));
 
@@ -328,7 +299,7 @@ export const AiOpsView: React.FC = () => {
           <button
             type="button"
             onClick={() => void copyText(status.endpoint)}
-            title={lang === "vi" ? "Chép endpoint" : "Copy endpoint"}
+            title={translate(lang, "aiOps.copyEndpoint")}
             className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md bg-surface px-2 font-mono-code text-[11px] text-muted transition hover:bg-item-hover hover:text-foreground"
           >
             <span>{status.endpoint}</span>
@@ -365,7 +336,7 @@ export const AiOpsView: React.FC = () => {
             ) : (
               <RefreshCw className="size-3.5" />
             )}
-            <span>{lang === "vi" ? "Kiểm tra" : "Test"}</span>
+            <span>{translate(lang, "aiOps.test")}</span>
           </button>
 
           <button
@@ -387,12 +358,8 @@ export const AiOpsView: React.FC = () => {
             )}
             <span>
               {status.running
-                ? lang === "vi"
-                  ? "Tắt MCP Server"
-                  : "Stop Server"
-                : lang === "vi"
-                  ? "Bật MCP Server"
-                  : "Start Server"}
+                ? translate(lang, "aiOps.stopServer")
+                : translate(lang, "aiOps.startServer")}
             </span>
           </button>
         </div>
@@ -407,7 +374,7 @@ export const AiOpsView: React.FC = () => {
             {/* Permission 3-mode Selector */}
             <div>
               <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
-                <span>{lang === "vi" ? "Chế độ quyền hạn" : "Permission Mode"}</span>
+                <span>{translate(lang, "aiOps.permissionMode")}</span>
                 <span className="inline-flex items-center gap-1 text-success">
                   <ShieldCheck className="size-3" />
                   Command Guard
@@ -423,7 +390,7 @@ export const AiOpsView: React.FC = () => {
                       : "text-muted hover:text-foreground"
                   }`}
                 >
-                  {lang === "vi" ? "Chỉ đọc" : "Read-only"}
+                  {translate(lang, "aiOps.readOnly")}
                 </button>
                 <button
                   type="button"
@@ -434,7 +401,7 @@ export const AiOpsView: React.FC = () => {
                       : "text-muted hover:text-foreground"
                   }`}
                 >
-                  {lang === "vi" ? "Hỏi xác nhận" : "Ask each"}
+                  {translate(lang, "aiOps.askEach")}
                 </button>
                 <button
                   type="button"
@@ -445,7 +412,7 @@ export const AiOpsView: React.FC = () => {
                       : "text-muted hover:text-foreground"
                   }`}
                 >
-                  {lang === "vi" ? "Chạy lệnh" : "Full exec"}
+                  {translate(lang, "aiOps.fullExec")}
                 </button>
               </div>
             </div>
@@ -454,9 +421,7 @@ export const AiOpsView: React.FC = () => {
               <div className="flex items-center gap-2 rounded-lg bg-primary-light px-2.5 py-2 text-[11px] text-primary">
                 <ShieldCheck className="size-3.5 shrink-0" />
                 <span>
-                  {lang === "vi"
-                    ? "Hỏi xác nhận trước khi chạy lệnh SSH, ghi file hoặc PM2."
-                    : "Prompts before SSH exec, file write, or PM2 actions."}
+                  {translate(lang, "aiOps.promptsBeforeSshExecFileWriteOrPm2")}
                 </span>
               </div>
             )}
@@ -465,9 +430,7 @@ export const AiOpsView: React.FC = () => {
               <div className="flex items-center gap-2 rounded-lg bg-warning-bg px-2.5 py-2 text-[11px] text-warning">
                 <ShieldAlert className="size-3.5 shrink-0" />
                 <span>
-                  {lang === "vi"
-                    ? "Chạy trực tiếp không hỏi · Command Guard vẫn chặn lệnh phá máy."
-                    : "Runs write tools directly · Command Guard still active."}
+                  {translate(lang, "aiOps.runsWriteToolsDirectlyCommandGuardStillActive")}
                 </span>
               </div>
             )}
@@ -490,7 +453,7 @@ export const AiOpsView: React.FC = () => {
               </div>
               <div className="flex h-9 items-center justify-between rounded-lg bg-background px-3">
                 <span className="text-xs text-foreground">
-                  {lang === "vi" ? "Tự bật" : "Auto-start"}
+                  {translate(lang, "aiOps.autoStart")}
                 </span>
                 <button
                   type="button"
@@ -514,7 +477,7 @@ export const AiOpsView: React.FC = () => {
             <div>
               <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
                 <span>Bearer Token</span>
-                <span>{lang === "vi" ? "Lưu cố định trong két" : "Persisted in vault"}</span>
+                <span>{translate(lang, "aiOps.persistedInVault")}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <input
@@ -527,15 +490,15 @@ export const AiOpsView: React.FC = () => {
                   type="button"
                   onClick={() => setShowToken((v) => !v)}
                   disabled={hideIps}
-                  title={tokenVisible ? (lang === "vi" ? "Ẩn token" : "Hide") : (lang === "vi" ? "Hiện token" : "Show")}
+                  title={tokenVisible ? (translate(lang, "aiOps.hide")) : (translate(lang, "aiOps.show"))}
                   className="np-btn inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted disabled:opacity-40"
                 >
                   {tokenVisible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void copyText(status.token, lang === "vi" ? "Đã chép token." : "Token copied.")}
-                  title={lang === "vi" ? "Chép token" : "Copy token"}
+                  onClick={() => void copyText(status.token, translate(lang, "aiOps.tokenCopied"))}
+                  title={translate(lang, "aiOps.copyToken")}
                   className="np-btn inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted"
                 >
                   <Copy className="size-3.5" />
@@ -543,7 +506,7 @@ export const AiOpsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleRotateToken()}
-                  title={lang === "vi" ? "Đổi token" : "Rotate token"}
+                  title={translate(lang, "aiOps.rotateToken")}
                   className="np-btn inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted"
                 >
                   <RefreshCw className="size-3.5" />
@@ -556,7 +519,7 @@ export const AiOpsView: React.FC = () => {
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface">
             <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <span className="text-xs font-semibold text-foreground">
-                {lang === "vi" ? "Tools đang mở" : "Exposed Tools"} ({toolItems.length})
+                {translate(lang, "aiOps.exposedTools")} ({toolItems.length})
               </span>
               <span className="font-mono-code text-[11px] text-muted">
                 {status.requestCount} req
@@ -579,12 +542,12 @@ export const AiOpsView: React.FC = () => {
                       </span>
                       {tool.write && (
                         <span className="rounded bg-warning-bg px-1.5 py-0.5 text-[10px] text-warning">
-                          {currentMode === "ask" ? (lang === "vi" ? "hỏi duyệt" : "ask") : "write"}
+                          {currentMode === "ask" ? (translate(lang, "aiOps.ask")) : "write"}
                         </span>
                       )}
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-muted">
-                      {lang === "vi" ? (TOOL_VI_DESC[tool.name] ?? tool.description) : tool.description}
+                      {translate(lang, `aiOps.tools.${tool.name}`, undefined, tool.description)}
                     </p>
                   </div>
                 </div>
@@ -637,9 +600,7 @@ export const AiOpsView: React.FC = () => {
                 onClick={() =>
                   void copyText(
                     realSnippet,
-                    lang === "vi"
-                      ? "Đã chép cấu hình kèm Bearer Token."
-                      : "Copied config with Bearer Token."
+                    translate(lang, "aiOps.copiedConfigWithBearerToken")
                   )
                 }
                 className="np-btn inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium"
@@ -660,14 +621,14 @@ export const AiOpsView: React.FC = () => {
           <div className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface">
             <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <span className="text-xs font-semibold text-foreground">
-                {lang === "vi" ? "Lượt gọi gần đây" : "Recent MCP Calls"}
+                {translate(lang, "aiOps.recentMcpCalls")}
               </span>
               <div className="flex items-center gap-1">
                 {status.recentCalls.length > 0 && (
                   <button
                     type="button"
                     onClick={() => void handleClearCalls()}
-                    title={lang === "vi" ? "Xóa lịch sử hiển thị" : "Clear list"}
+                    title={translate(lang, "aiOps.clearList")}
                     className="cursor-pointer rounded p-1 text-muted hover:bg-item-hover hover:text-foreground"
                   >
                     <Trash2 className="size-3.5" />
@@ -676,7 +637,7 @@ export const AiOpsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void loadStatus(true)}
-                  title={lang === "vi" ? "Làm mới" : "Refresh"}
+                  title={translate(lang, "sftp.sync")}
                   className="cursor-pointer rounded p-1 text-muted hover:bg-item-hover hover:text-foreground"
                 >
                   <RefreshCw className="size-3.5" />
@@ -687,7 +648,7 @@ export const AiOpsView: React.FC = () => {
             <div className="flex-1 divide-y divide-border/60 overflow-y-auto">
               {status.recentCalls.length === 0 ? (
                 <div className="flex h-full items-center justify-center px-4 py-10 text-xs text-muted">
-                  {lang === "vi" ? "Chưa có lượt gọi nào." : "No MCP calls yet."}
+                  {translate(lang, "aiOps.noMcpCallsYet")}
                 </div>
               ) : (
                 status.recentCalls.map((call, idx) => (
@@ -767,7 +728,7 @@ export const AiOpsView: React.FC = () => {
             <div className="flex-1 space-y-3 overflow-y-auto p-5 text-xs">
               <div>
                 <div className="mb-1 text-[11px] text-muted">
-                  {lang === "vi" ? "Tham số đầu vào" : "Arguments"}
+                  {translate(lang, "aiOps.arguments")}
                 </div>
                 <pre className="term-panel overflow-x-auto rounded-lg p-3 font-mono-code text-[11px]">
                   {selectedCall.argsPreview || "{}"}
@@ -776,7 +737,7 @@ export const AiOpsView: React.FC = () => {
 
               <div>
                 <div className="mb-1 text-[11px] text-muted">
-                  {lang === "vi" ? "Kết quả trả về" : "Output"}
+                  {translate(lang, "aiOps.output")}
                 </div>
                 <pre className="term-panel max-h-72 overflow-auto rounded-lg p-3 font-mono-code text-[11px] whitespace-pre-wrap break-all">
                   {selectedCall.outputPreview || selectedCall.summary}
@@ -801,7 +762,7 @@ export const AiOpsView: React.FC = () => {
                     ) : (
                       <RotateCcw className="size-3.5" />
                     )}
-                    <span>{lang === "vi" ? "Hoàn tác tệp cũ" : "Rollback File"}</span>
+                    <span>{translate(lang, "aiOps.rollbackFile")}</span>
                   </button>
                 )}
                 <button
@@ -809,7 +770,7 @@ export const AiOpsView: React.FC = () => {
                   onClick={() => setSelectedCall(null)}
                   className="np-btn inline-flex h-8 cursor-pointer items-center rounded-lg px-3 text-xs"
                 >
-                  {lang === "vi" ? "Đóng" : "Close"}
+                  {translate(lang, "term.disconnect")}
                 </button>
               </div>
             </div>

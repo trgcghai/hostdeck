@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useMemo, useState } from "react";
 import {
   Radio,
@@ -44,7 +45,7 @@ export const FleetOpsView: React.FC = () => {
         ? effectiveSelected
         : connectedServers.map((s) => s.id);
     if (targets.length === 0) {
-      pushToast("warning", lang === "vi" ? "Kết nối ít nhất một VPS trước." : "Connect at least one VPS first.");
+      pushToast("warning", translate(lang, "fleetOps.connectAtLeastOneVpsFirst"));
       return;
     }
     setRunning(true);
@@ -54,9 +55,7 @@ export const FleetOpsView: React.FC = () => {
       const okCount = res.filter((r) => r.ok).length;
       pushToast(
         okCount === res.length ? "success" : "warning",
-        lang === "vi"
-          ? `Đã chạy trên ${res.length} máy: ${okCount} thành công, ${res.length - okCount} lỗi.`
-          : `Ran on ${res.length} server(s): ${okCount} ok, ${res.length - okCount} failed.`
+        translate(lang, "fleetOps.ranOnServercountServerSOkcountOkFailedcount", { serverCount: res.length, okCount, failedCount: res.length - okCount })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -70,7 +69,7 @@ export const FleetOpsView: React.FC = () => {
       <div className="flex items-center gap-2">
         <Radio className="size-4 text-primary" />
         <h1 className="text-sm font-semibold text-foreground">
-          {lang === "vi" ? "Chạy lệnh hàng loạt" : "Batch Commands"}
+          {translate(lang, "fleetOps.batchCommands")}
         </h1>
       </div>
 
@@ -78,7 +77,7 @@ export const FleetOpsView: React.FC = () => {
       <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-foreground">
-            {lang === "vi" ? "Máy chủ đích" : "Target Servers"} ({effectiveSelected.length}/{connectedServers.length})
+            {translate(lang, "fleetOps.targetServers")} ({effectiveSelected.length}/{connectedServers.length})
           </span>
           <div className="flex items-center gap-3 text-xs">
             <button
@@ -86,23 +85,21 @@ export const FleetOpsView: React.FC = () => {
               onClick={() => setSelectedIds(connectedServers.map((s) => s.id))}
               className="cursor-pointer text-muted hover:text-foreground"
             >
-              {lang === "vi" ? "Chọn tất cả" : "Select all"}
+              {translate(lang, "fleetOps.selectAll")}
             </button>
             <button
               type="button"
               onClick={() => setSelectedIds([])}
               className="cursor-pointer text-muted hover:text-foreground"
             >
-              {lang === "vi" ? "Bỏ chọn" : "Clear"}
+              {translate(lang, "fleetOps.clear")}
             </button>
           </div>
         </div>
 
         {connectedServers.length === 0 ? (
           <div className="rounded-lg bg-warning-bg p-3 text-xs text-warning">
-            {lang === "vi"
-              ? "Chưa có VPS nào đang kết nối."
-              : "No connected VPS servers."}
+            {translate(lang, "fleetOps.noConnectedVpsServers")}
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -141,7 +138,7 @@ export const FleetOpsView: React.FC = () => {
         {snippets.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[11px] text-muted">
-              {lang === "vi" ? "Lệnh mẫu:" : "Snippets:"}
+              {translate(lang, "fleetOps.snippets")}
             </span>
             {snippets.slice(0, 6).map((sn) => (
               <button
@@ -162,7 +159,7 @@ export const FleetOpsView: React.FC = () => {
             required
             value={command}
             onChange={(e) => setCommand(e.target.value)}
-            placeholder={lang === "vi" ? "Nhập lệnh Linux cần chạy..." : "Enter shell command..."}
+            placeholder={translate(lang, "fleetOps.enterShellCommand")}
             className="np-input flex-1 rounded-lg px-3 py-2 font-mono-code text-xs"
           />
           <button
@@ -171,7 +168,7 @@ export const FleetOpsView: React.FC = () => {
             className="np-btn-primary inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-medium disabled:opacity-40"
           >
             {running ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
-            <span>{lang === "vi" ? "Chạy lệnh" : "Run"}</span>
+            <span>{translate(lang, "fleetOps.run")}</span>
           </button>
         </div>
       </form>

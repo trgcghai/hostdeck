@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useState } from "react";
 import {
   Gauge,
@@ -38,7 +39,7 @@ export const DiagnosticsView: React.FC = () => {
       setBench(report);
       pushToast(
         "success",
-        lang === "vi" ? `Đã đo hiệu năng ${server.name}.` : `Benchmark done on ${server.name}.`
+        translate(lang, "diagnostics.benchmarkDoneOnName", { name: server.name })
       );
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -92,16 +93,12 @@ export const DiagnosticsView: React.FC = () => {
         <div className="max-w-sm rounded-xl border border-border bg-surface p-7">
           <Gauge className="mx-auto mb-3 size-8 text-muted" />
           <h3 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Kiểm tra mạng & Hiệu năng" : "Network & Benchmark"}
+            {translate(lang, "diagnostics.networkBenchmark")}
           </h3>
           <p className="mt-1 text-xs text-muted">
             {server
-              ? lang === "vi"
-                ? `${server.name} đang offline.`
-                : `${server.name} is offline.`
-              : lang === "vi"
-                ? "Chọn một VPS bên trái."
-                : "Select a server on the left."}
+              ? translate(lang, "diagnostics.nameIsOffline", { name: server.name })
+              : translate(lang, "common.selectServer")}
           </p>
           {server && (
             <button
@@ -111,7 +108,7 @@ export const DiagnosticsView: React.FC = () => {
               className="np-btn-primary mt-4 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
             >
               {connecting ? <Loader2 className="size-3.5 animate-spin" /> : <Plug className="size-3.5" />}
-              <span>{lang === "vi" ? "Kết nối" : "Connect"}</span>
+              <span>{translate(lang, "common.connectSsh")}</span>
             </button>
           )}
         </div>
@@ -125,7 +122,7 @@ export const DiagnosticsView: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <Gauge className="size-4 text-primary" />
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Kiểm tra mạng & Hiệu năng" : "Network & Benchmark"}
+            {translate(lang, "diagnostics.networkBenchmark")}
           </h1>
           <span className="text-xs text-muted">{server.name}</span>
         </div>
@@ -139,8 +136,8 @@ export const DiagnosticsView: React.FC = () => {
           {runningBench ? <Loader2 className="size-3.5 animate-spin" /> : <Zap className="size-3.5" />}
           <span>
             {runningBench
-              ? lang === "vi" ? "Đang đo..." : "Benchmarking..."
-              : lang === "vi" ? "Đo hiệu năng VPS" : "Run Benchmark"}
+              ? translate(lang, "diagnostics.benchmarking")
+              : translate(lang, "diagnostics.runBenchmark")}
           </span>
         </button>
       </div>
@@ -186,7 +183,7 @@ export const DiagnosticsView: React.FC = () => {
 
           <div className="space-y-1 rounded-xl border border-border bg-surface p-4">
             <div className="flex items-center gap-1.5 text-xs text-muted">
-              <Globe className="size-3.5 text-primary" /> {lang === "vi" ? "Mạng & IP" : "Network"}
+              <Globe className="size-3.5 text-primary" /> {translate(lang, "diagnostics.network")}
             </div>
             <div className="font-mono-code text-sm font-semibold text-foreground">
               {bench.publicIp ? maskHost(bench.publicIp, hideIps) : "N/A"}
@@ -204,7 +201,7 @@ export const DiagnosticsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-xs font-semibold text-foreground">
             <ShieldCheck className="size-4 text-success" />
-            <span>{lang === "vi" ? "Kiểm tra từ VPS" : "Remote Probe"}</span>
+            <span>{translate(lang, "diagnostics.remoteProbe")}</span>
           </h3>
           <div className="seg-track inline-flex rounded-lg p-0.5 text-xs">
             {(
@@ -237,7 +234,7 @@ export const DiagnosticsView: React.FC = () => {
             required
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder={lang === "vi" ? "Tên miền, IP hoặc URL..." : "Domain, IP, or URL..."}
+            placeholder={translate(lang, "diagnostics.domainIpOrUrl")}
             className="np-input h-9 flex-1 rounded-lg px-3 font-mono-code text-xs"
           />
           <button
@@ -246,7 +243,7 @@ export const DiagnosticsView: React.FC = () => {
             className="np-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-xs font-medium"
           >
             {runningDiag ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
-            <span>{lang === "vi" ? "Chạy" : "Run"}</span>
+            <span>{translate(lang, "common.run")}</span>
           </button>
         </form>
 

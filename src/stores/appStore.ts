@@ -1,3 +1,4 @@
+import { translate } from "../lib/translations";
 import { create } from "zustand";
 import { api } from "../lib/api";
 import { extractErrorMessage } from "../lib/format";
@@ -77,6 +78,7 @@ interface AppState {
   demoStatus: DemoVpsStatus;
   metricsByServer: Record<string, ServerMetrics>;
   dockerCountByServer: Record<string, number>;
+  podmanCountByServer: Record<string, number>;
   terminalTabs: TerminalTab[];
   activeTerminalId: string | null;
   commandPaletteOpen: boolean;
@@ -128,6 +130,7 @@ interface AppState {
 
   setServerMetrics: (serverId: string, metrics: ServerMetrics) => void;
   setDockerCount: (serverId: string, count: number) => void;
+  setPodmanCount: (serverId: string, count: number) => void;
   addTerminalTab: (tab: TerminalTab) => void;
   setActiveTerminalId: (sessionId: string | null) => void;
   markTerminalClosed: (sessionId: string) => void;
@@ -156,6 +159,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   metricsByServer: {},
   dockerCountByServer: {},
+  podmanCountByServer: {},
   terminalTabs: [],
   activeTerminalId: null,
   commandPaletteOpen: false,
@@ -287,7 +291,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().refreshServers();
       get().pushToast(
         "info",
-        lang === "vi" ? `Đã xóa máy chủ ${server.name}.` : `Deleted server ${server.name}.`
+        translate(lang, "appStore.deletedServerName", { name: server.name })
       );
     } catch (err) {
       get().pushToast("error", extractErrorMessage(err));
@@ -324,7 +328,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ vault });
     await get().refreshAll();
     const lang = get().lang;
-    get().pushToast("success", lang === "vi" ? "Đã tạo và mã hóa két cục bộ." : "Vault created and encrypted.");
+    get().pushToast("success", translate(lang, "appStore.vaultCreatedAndEncrypted"));
   },
 
   unlockVault: async (password: string) => {
@@ -332,7 +336,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ vault });
     await get().refreshAll();
     const lang = get().lang;
-    get().pushToast("success", lang === "vi" ? "Đã mở khóa két cục bộ." : "Vault unlocked.");
+    get().pushToast("success", translate(lang, "appStore.vaultUnlocked"));
   },
 
   lockVault: async () => {
@@ -343,13 +347,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeTerminalId: null,
       metricsByServer: {},
       dockerCountByServer: {},
+      podmanCountByServer: {},
     });
     const lang = get().lang;
     get().pushToast(
       "info",
-      lang === "vi"
-        ? "Đã khóa két và đóng các phiên SSH đang mở."
-        : "Vault locked and active SSH sessions closed."
+      translate(lang, "appStore.vaultLockedAndActiveSshSessionsClosed")
     );
   },
 
@@ -408,6 +411,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setDockerCount: (serverId, count) =>
     set((s) => ({
       dockerCountByServer: { ...s.dockerCountByServer, [serverId]: count },
+    })),
+  setPodmanCount: (serverId, count) =>
+    set((s) => ({
+      podmanCountByServer: { ...s.podmanCountByServer, [serverId]: count },
     })),
 
   addTerminalTab: (tab) =>

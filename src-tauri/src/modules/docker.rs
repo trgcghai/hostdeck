@@ -55,7 +55,7 @@ pub struct DockerComposeStack {
     pub config_files: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DockerOverview {
     pub installed: bool,
@@ -257,19 +257,12 @@ pub async fn compose_stack_action(
 
 pub fn parse_docker_overview(raw: &str) -> DockerOverview {
     if raw.contains("DOCKER_NOT_INSTALLED") {
-        return DockerOverview {
-            installed: false,
-            running: false,
-            server_version: String::new(),
-            compose_version: String::new(),
-            containers: Vec::new(),
-            images: Vec::new(),
-            volumes: Vec::new(),
-            networks: Vec::new(),
-            stacks: Vec::new(),
-        };
+        return DockerOverview::default();
     }
+    parse_inventory(raw)
+}
 
+pub(super) fn parse_inventory(raw: &str) -> DockerOverview {
     let mut secs: HashMap<String, String> = HashMap::new();
     let mut cur: Option<String> = None;
     let mut buf = String::new();

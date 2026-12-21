@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import {
@@ -84,7 +85,7 @@ export const BackupView: React.FC = () => {
         keepLast,
       });
       setName("");
-      pushToast("success", lang === "vi" ? "Đã lưu tác vụ sao lưu." : "Backup job saved.");
+      pushToast("success", translate(lang, "backup.backupJobSaved"));
       await loadAll();
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -95,7 +96,7 @@ export const BackupView: React.FC = () => {
 
   const handleRunJob = async (job: BackupJob) => {
     if (!server?.connected) {
-      pushToast("warning", lang === "vi" ? "Kết nối VPS trước." : "Connect VPS first.");
+      pushToast("warning", translate(lang, "backup.connectVpsFirst"));
       return;
     }
     setBusyId(job.id);
@@ -108,7 +109,7 @@ export const BackupView: React.FC = () => {
           `${job.name}: ${formatBytes(run.sizeBytes)} (${run.durationMs}ms)`
         );
       } else {
-        pushToast("error", `${job.name}: ${lang === "vi" ? "Thất bại" : "Failed"}`);
+        pushToast("error", `${job.name}: ${translate(lang, "backup.failed")}`);
       }
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
@@ -133,12 +134,10 @@ export const BackupView: React.FC = () => {
   const handleRestoreRun = async (run: BackupRunRecord) => {
     if (!server?.connected) return;
     const ok = await askConfirm({
-      title: lang === "vi" ? `Khôi phục "${run.jobName}"?` : `Restore "${run.jobName}"?`,
+      title: translate(lang, "backup.restoreJobname", { jobName: run.jobName }),
       message:
-        lang === "vi"
-          ? `${run.archivePath} sẽ ghi đè dữ liệu hiện tại.`
-          : `${run.archivePath} will overwrite current data.`,
-      confirmLabel: lang === "vi" ? "Khôi phục" : "Restore",
+        translate(lang, "backup.archivepathWillOverwriteCurrentData", { archivePath: run.archivePath }),
+      confirmLabel: translate(lang, "aiOps.restore"),
       danger: true,
     });
     if (!ok) return;
@@ -184,10 +183,10 @@ export const BackupView: React.FC = () => {
         <div className="max-w-sm rounded-xl border border-border bg-surface p-7">
           <Archive className="mx-auto mb-3 size-8 text-muted" />
           <h3 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Sao lưu" : "Backups"}
+            {translate(lang, "sec.backups")}
           </h3>
           <p className="mt-1 text-xs text-muted">
-            {lang === "vi" ? "Chọn một VPS bên trái." : "Select a server on the left."}
+            {translate(lang, "common.selectServer")}
           </p>
         </div>
       </div>
@@ -200,7 +199,7 @@ export const BackupView: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <Archive className="size-4 text-primary" />
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Sao lưu" : "Backups"}
+            {translate(lang, "sec.backups")}
           </h1>
           <span className="text-xs text-muted">{server.name}</span>
         </div>
@@ -213,7 +212,7 @@ export const BackupView: React.FC = () => {
               className="np-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
             >
               {connecting ? <Loader2 className="size-3.5 animate-spin" /> : <Plug className="size-3.5" />}
-              <span>{lang === "vi" ? "Kết nối" : "Connect"}</span>
+              <span>{translate(lang, "common.connectSsh")}</span>
             </button>
           )}
           <button
@@ -230,13 +229,13 @@ export const BackupView: React.FC = () => {
       <form onSubmit={handleCreateJob} className="space-y-3 rounded-xl border border-border bg-surface p-4">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <Plus className="size-3.5 text-muted" />
-          <span>{lang === "vi" ? "Tạo tác vụ sao lưu" : "New Backup Job"}</span>
+          <span>{translate(lang, "backup.newBackupJob")}</span>
         </h3>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className="sm:col-span-3">
             <label className="mb-1 block text-[11px] text-muted">
-              {lang === "vi" ? "Tên *" : "Name *"}
+              {translate(lang, "backup.name")}
             </label>
             <input
               required
@@ -249,7 +248,7 @@ export const BackupView: React.FC = () => {
 
           <div className="sm:col-span-2">
             <label className="mb-1 block text-[11px] text-muted">
-              {lang === "vi" ? "Loại" : "Type"}
+              {translate(lang, "backup.type")}
             </label>
             <select
               value={kind}
@@ -274,15 +273,15 @@ export const BackupView: React.FC = () => {
               <option value="mysql">MySQL / MariaDB</option>
               <option value="postgres">PostgreSQL</option>
               <option value="mongodb">MongoDB</option>
-              <option value="files">{lang === "vi" ? "Thư mục (tar.gz)" : "Folder (tar.gz)"}</option>
+              <option value="files">{translate(lang, "backup.folderTarGz")}</option>
             </select>
           </div>
 
           <div className="sm:col-span-3">
             <label className="mb-1 block text-[11px] text-muted">
               {kind === "files"
-                ? lang === "vi" ? "Đường dẫn *" : "Path *"
-                : lang === "vi" ? "Tên DB *" : "DB Name *"}
+                ? translate(lang, "backup.path")
+                : translate(lang, "backup.dbName")}
             </label>
             <input
               required
@@ -297,7 +296,7 @@ export const BackupView: React.FC = () => {
             <>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-[11px] text-muted">
-                  Container ({lang === "vi" ? "nếu có" : "opt"})
+                  Container ({translate(lang, "backup.opt")})
                 </label>
                 <input
                   value={dockerContainer}
@@ -322,7 +321,7 @@ export const BackupView: React.FC = () => {
         <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
           <div className="sm:col-span-4">
             <label className="mb-1 block text-[11px] text-muted">
-              {lang === "vi" ? "Thư mục lưu trên VPS" : "VPS Dest Dir"}
+              {translate(lang, "backup.vpsDestDir")}
             </label>
             <input
               value={destDir}
@@ -333,7 +332,7 @@ export const BackupView: React.FC = () => {
           <div className="sm:col-span-4">
             <label className="mb-1 flex items-center gap-1 text-[11px] text-muted">
               <CloudUpload className="size-3" />
-              <span>rclone remote ({lang === "vi" ? "tùy chọn" : "opt"})</span>
+              <span>rclone remote ({translate(lang, "backup.optLabel")})</span>
             </label>
             <input
               value={rcloneRemote}
@@ -344,7 +343,7 @@ export const BackupView: React.FC = () => {
           </div>
           <div className="sm:col-span-2">
             <label className="mb-1 block text-[11px] text-muted">
-              {lang === "vi" ? "Giữ tối đa" : "Keep"}
+              {translate(lang, "backup.keep")}
             </label>
             <input
               type="number"
@@ -361,7 +360,7 @@ export const BackupView: React.FC = () => {
               disabled={busyId === "create"}
               className="np-btn-primary h-9 w-full cursor-pointer rounded-lg px-3 text-xs font-medium"
             >
-              {lang === "vi" ? "Lưu tác vụ" : "Save"}
+              {translate(lang, "backup.save")}
             </button>
           </div>
         </div>
@@ -389,7 +388,7 @@ export const BackupView: React.FC = () => {
                     {job.dockerContainer && ` (${job.dockerContainer})`}
                   </div>
                   <div>
-                    {job.destDir} · {lang === "vi" ? "giữ" : "keep"} {job.keepLast}
+                    {job.destDir} · {translate(lang, "backup.keepLabel")} {job.keepLast}
                   </div>
                   {job.rcloneRemote && <div className="text-success">{job.rcloneRemote}</div>}
                 </div>
@@ -407,15 +406,15 @@ export const BackupView: React.FC = () => {
                   ) : (
                     <Play className="size-3 text-success" />
                   )}
-                  <span>{lang === "vi" ? "Chạy ngay" : "Run"}</span>
+                  <span>{translate(lang, "backup.run")}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={async () => {
                     const ok = await askConfirm({
-                      title: lang === "vi" ? `Xóa "${job.name}"?` : `Delete "${job.name}"?`,
-                      confirmLabel: lang === "vi" ? "Xóa" : "Delete",
+                      title: translate(lang, "backup.deleteName", { name: job.name }),
+                      confirmLabel: translate(lang, "common.deleteServer"),
                       danger: true,
                     });
                     if (!ok) return;
@@ -435,23 +434,23 @@ export const BackupView: React.FC = () => {
       {/* Backup Run History */}
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
         <div className="border-b border-border px-4 py-2.5 text-xs font-semibold text-foreground">
-          {lang === "vi" ? "Lịch sử sao lưu" : "History"} ({runs.length})
+          {translate(lang, "backup.history")} ({runs.length})
         </div>
         <table className="w-full text-xs">
           <thead className="border-b border-border text-[11px] text-muted">
             <tr>
-              <th className="py-2 pl-4 text-left font-medium">{lang === "vi" ? "Thời gian" : "Time"}</th>
-              <th className="py-2 text-left font-medium">{lang === "vi" ? "Bản sao lưu" : "Archive"}</th>
-              <th className="py-2 text-left font-medium">{lang === "vi" ? "Trạng thái" : "Status"}</th>
-              <th className="py-2 text-right font-medium">{lang === "vi" ? "Kích thước" : "Size"}</th>
-              <th className="py-2 pr-4 text-right font-medium">{lang === "vi" ? "Thao tác" : "Actions"}</th>
+              <th className="py-2 pl-4 text-left font-medium">{translate(lang, "alerts.time")}</th>
+              <th className="py-2 text-left font-medium">{translate(lang, "backup.archive")}</th>
+              <th className="py-2 text-left font-medium">{translate(lang, "fw.status")}</th>
+              <th className="py-2 text-right font-medium">{translate(lang, "backup.size")}</th>
+              <th className="py-2 pr-4 text-right font-medium">{translate(lang, "containers.actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {runs.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-muted">
-                  {lang === "vi" ? "Chưa có bản sao lưu nào." : "No backups yet."}
+                  {translate(lang, "backup.noBackupsYet")}
                 </td>
               </tr>
             ) : (
@@ -473,7 +472,7 @@ export const BackupView: React.FC = () => {
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] text-danger">
-                        <XCircle className="size-3.5" /> {lang === "vi" ? "Lỗi" : "Failed"}
+                        <XCircle className="size-3.5" /> {translate(lang, "backup.failedLabel")}
                       </span>
                     )}
                   </td>
@@ -489,7 +488,7 @@ export const BackupView: React.FC = () => {
                           onClick={() => void handleDownloadRun(run)}
                           className="np-btn inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] disabled:opacity-40"
                         >
-                          <Download className="size-3" /> {lang === "vi" ? "Tải về" : "Download"}
+                          <Download className="size-3" /> {translate(lang, "backup.download")}
                         </button>
                         <button
                           type="button"
@@ -497,7 +496,7 @@ export const BackupView: React.FC = () => {
                           onClick={() => void handleRestoreRun(run)}
                           className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-warning-bg px-2 text-[11px] font-medium text-warning disabled:opacity-40"
                         >
-                          <RotateCcw className="size-3" /> {lang === "vi" ? "Khôi phục" : "Restore"}
+                          <RotateCcw className="size-3" /> {translate(lang, "aiOps.restore")}
                         </button>
                       </div>
                     )}
