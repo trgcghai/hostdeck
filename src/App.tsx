@@ -1,3 +1,4 @@
+import { translate } from "./lib/translations";
 import React, { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Loader2 } from "lucide-react";
@@ -24,6 +25,7 @@ import { PortsView } from "./components/ports/PortsView";
 import { SecurityView } from "./components/security/SecurityView";
 import { MaintenanceView } from "./components/maintenance/MaintenanceView";
 import { DockerView } from "./components/docker/DockerView";
+import { PodmanView } from "./components/podman/PodmanView";
 import { ProxySslView } from "./components/proxy/ProxySslView";
 import { BackupView } from "./components/backups/BackupView";
 import { FleetOpsView } from "./components/batch/FleetOpsView";
@@ -77,9 +79,7 @@ export const App: React.FC = () => {
     if (!vault.unlocked || appSettings.autoLockMins <= 0) return;
     const timeoutMs = appSettings.autoLockMins * 60 * 1000;
     const msg =
-      lang === "vi"
-        ? `Đã tự khóa sau ${appSettings.autoLockMins} phút.`
-        : `Locked after ${appSettings.autoLockMins}m idle.`;
+      translate(lang, "app.lockedAfterAutolockminsMIdle", { autoLockMins: appSettings.autoLockMins });
 
     let timerId = window.setTimeout(() => {
       pushToast("warning", msg);
@@ -144,7 +144,7 @@ export const App: React.FC = () => {
         <WindowTitlebar />
         <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted">
           <Loader2 className="size-4 animate-spin text-primary" />
-          <span>{lang === "vi" ? "Đang tải..." : "Loading..."}</span>
+          <span>{translate(lang, "vault.loading")}</span>
         </div>
       </div>
     );
@@ -199,6 +199,7 @@ export const App: React.FC = () => {
             {activeSection === "security" && <SecurityView />}
             {activeSection === "maintenance" && <MaintenanceView />}
             {activeSection === "docker" && <DockerView />}
+            {activeSection === "podman" && <PodmanView />}
             {activeSection === "proxy" && <ProxySslView />}
             {activeSection === "backups" && <BackupView />}
             {activeSection === "batch" && <FleetOpsView />}

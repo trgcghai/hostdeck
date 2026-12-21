@@ -207,6 +207,7 @@ export type ActiveSection =
   | "security"
   | "maintenance"
   | "docker"
+  | "podman"
   | "proxy"
   | "backups"
   | "batch"
