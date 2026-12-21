@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Copy, Loader2, Play, Square } from "lucide-react";
 import { api } from "../../lib/api";
@@ -84,7 +85,7 @@ export const SshTunnelsPanel: React.FC<Props> = ({ serverId, serverName }) => {
     try {
       await api.tunnelStop(id);
       await loadTunnels();
-      pushToast("info", lang === "vi" ? "Đã đóng tunnel." : "Tunnel closed.");
+      pushToast("info", translate(lang, "sshTunnels.tunnelClosed"));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     }
@@ -101,9 +102,7 @@ export const SshTunnelsPanel: React.FC<Props> = ({ serverId, serverName }) => {
       <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold text-foreground">
-            {lang === "vi"
-              ? `SSH Local Forward · ${serverName}`
-              : `SSH Local Forward · ${serverName}`}
+            {translate(lang, "sshTunnels.sshLocalForwardServername", { serverName })}
           </h2>
         </div>
 
@@ -131,7 +130,7 @@ export const SshTunnelsPanel: React.FC<Props> = ({ serverId, serverName }) => {
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={lang === "vi" ? "Tên tunnel..." : "Label..."}
+            placeholder={translate(lang, "sshTunnels.label")}
             className="np-input h-9 rounded-lg px-2.5 text-xs sm:col-span-3"
           />
           <input
@@ -164,7 +163,7 @@ export const SshTunnelsPanel: React.FC<Props> = ({ serverId, serverName }) => {
             className="np-btn-primary inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium sm:col-span-2"
           >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
-            <span>{lang === "vi" ? "Mở" : "Start"}</span>
+            <span>{translate(lang, "sshTunnels.start")}</span>
           </button>
         </form>
       </div>
@@ -173,12 +172,12 @@ export const SshTunnelsPanel: React.FC<Props> = ({ serverId, serverName }) => {
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
         <div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-xs font-semibold text-foreground">
           <span>
-            {lang === "vi" ? "Tunnel đang mở" : "Active Tunnels"} ({tunnels.length})
+            {translate(lang, "sshTunnels.activeTunnels")} ({tunnels.length})
           </span>
         </div>
         {tunnels.length === 0 ? (
           <div className="py-10 text-center text-xs text-muted">
-            {lang === "vi" ? "Chưa có tunnel nào." : "No active tunnels."}
+            {translate(lang, "sshTunnels.noActiveTunnels")}
           </div>
         ) : (
           <div className="divide-y divide-border/60">
@@ -214,7 +213,7 @@ export const SshTunnelsPanel: React.FC<Props> = ({ serverId, serverName }) => {
                     className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-danger-bg px-2.5 text-xs font-medium text-danger hover:bg-danger-bg-hover"
                   >
                     <Square className="size-3" />
-                    <span>{lang === "vi" ? "Dừng" : "Stop"}</span>
+                    <span>{translate(lang, "containers.action.stop")}</span>
                   </button>
                 </div>
               </div>

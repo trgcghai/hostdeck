@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useState } from "react";
 import { Lock, KeyRound, Eye, EyeOff, ArrowRight, Sun, Moon } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
@@ -32,11 +33,11 @@ export const VaultGate: React.FC = () => {
     e.preventDefault();
     setError(null);
     if (password.length < 6) {
-      setError(lang === "vi" ? "Tối thiểu 6 ký tự." : "At least 6 characters.");
+      setError(translate(lang, "vaultGate.atLeast6Characters"));
       return;
     }
     if (isSetup && password !== confirmPassword) {
-      setError(lang === "vi" ? "Mật khẩu không khớp." : "Passwords do not match.");
+      setError(translate(lang, "settings.passwordsDoNotMatch"));
       return;
     }
     setBusy(true);

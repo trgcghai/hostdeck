@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React from "react";
 import { useAppStore } from "../../stores/appStore";
 import { useT } from "../../lib/i18n";
@@ -31,7 +32,7 @@ export const StatusBar: React.FC = () => {
         {appSettings.autoLockMins > 0 && (
           <span className="hidden sm:inline">
             {t("status.autoLock")} {appSettings.autoLockMins}
-            {lang === "vi" ? "p" : "m"}
+            {translate(lang, "statusBar.m")}
           </span>
         )}
         <span>v1.1</span>

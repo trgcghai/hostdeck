@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Cog,
@@ -199,16 +200,12 @@ export const ServicesLogsView: React.FC = () => {
         <div className="max-w-sm rounded-xl border border-border bg-surface p-7">
           <Cog className="mx-auto mb-3 size-8 text-muted" />
           <h3 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Dịch vụ & PM2" : "Services & PM2"}
+            {translate(lang, "sec.services")}
           </h3>
           <p className="mt-1 text-xs text-muted">
             {server
-              ? lang === "vi"
-                ? `${server.name} đang offline.`
-                : `${server.name} is offline.`
-              : lang === "vi"
-                ? "Chọn một VPS bên trái."
-                : "Select a server on the left."}
+              ? translate(lang, "diagnostics.nameIsOffline", { name: server.name })
+              : translate(lang, "common.selectServer")}
           </p>
           {server && (
             <button
@@ -218,7 +215,7 @@ export const ServicesLogsView: React.FC = () => {
               className="np-btn-primary mt-4 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
             >
               {connecting ? <Loader2 className="size-3.5 animate-spin" /> : <Plug className="size-3.5" />}
-              <span>{lang === "vi" ? "Kết nối" : "Connect"}</span>
+              <span>{translate(lang, "common.connectSsh")}</span>
             </button>
           )}
         </div>
@@ -232,7 +229,7 @@ export const ServicesLogsView: React.FC = () => {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="flex items-center gap-2.5">
           <h1 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Dịch vụ & PM2" : "Services & PM2"}
+            {translate(lang, "sec.services")}
           </h1>
           <span className="text-xs text-muted">{server.name}</span>
         </div>
@@ -285,10 +282,10 @@ export const ServicesLogsView: React.FC = () => {
             <div className="seg-track inline-flex rounded-lg p-0.5 text-xs">
               {(
                 [
-                  ["all", `${lang === "vi" ? "Tất cả" : "All"} (${counts.all})`],
-                  ["running", `${lang === "vi" ? "Đang chạy" : "Running"} (${counts.running})`],
-                  ["failed", `${lang === "vi" ? "Lỗi" : "Failed"} (${counts.failed})`],
-                  ["inactive", `${lang === "vi" ? "Dừng" : "Stopped"} (${counts.inactive})`],
+                  ["all", `${translate(lang, "proxy.all")} (${counts.all})`],
+                  ["running", `${translate(lang, "agent.running")} (${counts.running})`],
+                  ["failed", `${translate(lang, "backup.failedLabel")} (${counts.failed})`],
+                  ["inactive", `${translate(lang, "servicesLogs.stopped")} (${counts.inactive})`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -310,7 +307,7 @@ export const ServicesLogsView: React.FC = () => {
                 <input
                   value={svcSearch}
                   onChange={(e) => setSvcSearch(e.target.value)}
-                  placeholder={lang === "vi" ? "Tìm dịch vụ..." : "Filter unit..."}
+                  placeholder={translate(lang, "servicesLogs.filterUnit")}
                   className="np-input h-8 rounded-lg pl-8 pr-3 text-xs"
                 />
               </div>
@@ -320,7 +317,7 @@ export const ServicesLogsView: React.FC = () => {
                 className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
               >
                 <RefreshCw className={`size-3.5 ${loadingSvcs ? "animate-spin" : ""}`} />
-                <span>{lang === "vi" ? "Làm mới" : "Refresh"}</span>
+                <span>{translate(lang, "sftp.sync")}</span>
               </button>
             </div>
           </div>
@@ -331,10 +328,10 @@ export const ServicesLogsView: React.FC = () => {
               <thead className="border-b border-border text-[11px] text-muted">
                 <tr>
                   <th className="py-2.5 pl-4 text-left font-medium">Unit</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Trạng thái" : "Status"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Khởi động" : "Boot"}</th>
-                  <th className="py-2.5 text-left font-medium">{lang === "vi" ? "Mô tả" : "Description"}</th>
-                  <th className="py-2.5 pr-4 text-right font-medium">{lang === "vi" ? "Thao tác" : "Actions"}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "fw.status")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "servicesLogs.boot")}</th>
+                  <th className="py-2.5 text-left font-medium">{translate(lang, "servicesLogs.description")}</th>
+                  <th className="py-2.5 pr-4 text-right font-medium">{translate(lang, "containers.actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -342,12 +339,8 @@ export const ServicesLogsView: React.FC = () => {
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-muted">
                       {loadingSvcs
-                        ? lang === "vi"
-                          ? "Đang tải..."
-                          : "Loading..."
-                        : lang === "vi"
-                          ? "Không có dịch vụ phù hợp."
-                          : "No matching services."}
+                        ? translate(lang, "vault.loading")
+                        : translate(lang, "servicesLogs.noMatchingServices")}
                     </td>
                   </tr>
                 ) : (
@@ -398,7 +391,7 @@ export const ServicesLogsView: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => void handleControl(svc.unit, "start")}
-                                    title={lang === "vi" ? "Chạy" : "Start"}
+                                    title={translate(lang, "containers.action.start")}
                                     className="cursor-pointer rounded-md p-1.5 text-success hover:bg-success-bg"
                                   >
                                     <Play className="size-3.5" />
@@ -408,7 +401,7 @@ export const ServicesLogsView: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => void handleControl(svc.unit, "stop")}
-                                    title={lang === "vi" ? "Dừng" : "Stop"}
+                                    title={translate(lang, "containers.action.stop")}
                                     className="cursor-pointer rounded-md p-1.5 text-danger hover:bg-danger-bg"
                                   >
                                     <Square className="size-3.5" />
@@ -487,7 +480,7 @@ export const ServicesLogsView: React.FC = () => {
                   onChange={(e) => setLogUnit(e.target.value)}
                   className="np-input h-8 rounded-lg px-2.5 font-mono-code text-xs"
                 >
-                  <option value="">{lang === "vi" ? "Tất cả unit" : "All units"}</option>
+                  <option value="">{translate(lang, "servicesLogs.allUnits")}</option>
                   {services.map((s) => (
                     <option key={s.unit} value={s.unit}>
                       {s.unit}
@@ -499,7 +492,7 @@ export const ServicesLogsView: React.FC = () => {
                   onChange={(e) => setLogPriority(e.target.value)}
                   className="np-input h-8 rounded-lg px-2.5 text-xs"
                 >
-                  <option value="all">{lang === "vi" ? "Mọi mức" : "All levels"}</option>
+                  <option value="all">{translate(lang, "servicesLogs.allLevels")}</option>
                   <option value="err">Error+</option>
                   <option value="warning">Warning+</option>
                   <option value="info">Info+</option>
@@ -537,14 +530,14 @@ export const ServicesLogsView: React.FC = () => {
               <input
                 value={logGrep}
                 onChange={(e) => setLogGrep(e.target.value)}
-                placeholder={lang === "vi" ? "Lọc nội dung (grep)..." : "Filter text (grep)..."}
+                placeholder={translate(lang, "servicesLogs.filterTextGrep")}
                 className="np-input h-8 w-full rounded-lg px-2.5 text-xs"
               />
               <button
                 type="submit"
                 className="np-btn h-8 shrink-0 cursor-pointer rounded-lg px-3 text-xs font-medium"
               >
-                {lang === "vi" ? "Lọc" : "Query"}
+                {translate(lang, "servicesLogs.query")}
               </button>
             </form>
 
@@ -564,14 +557,14 @@ export const ServicesLogsView: React.FC = () => {
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface">
             <div className="flex items-center justify-between border-b border-border px-4 py-2 text-[11px] text-muted">
               <span className="font-mono-code">
-                {logSource} · {logLines.length} {lang === "vi" ? "dòng" : "lines"}
+                {logSource} · {logLines.length} {translate(lang, "servicesLogs.lines")}
               </span>
               {loadingLogs && <Loader2 className="size-3.5 animate-spin text-muted" />}
             </div>
             <div className="term-panel flex-1 space-y-1 overflow-y-auto p-4 font-mono-code text-[12px] leading-relaxed">
               {logLines.length === 0 ? (
                 <div className="py-10 text-center text-[#8b949e]">
-                  {lang === "vi" ? "Không có dòng log phù hợp." : "No matching log lines."}
+                  {translate(lang, "servicesLogs.noMatchingLogLines")}
                 </div>
               ) : (
                 logLines.map((line, i) => {

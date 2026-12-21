@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect, useState } from "react";
 import { Download, KeyRound, Loader2, X } from "lucide-react";
 import { api } from "../../lib/api";
@@ -52,7 +53,7 @@ export const SshConfigImportModal: React.FC<Props> = ({ onClose }) => {
       await refreshServers();
       pushToast(
         "success",
-        lang === "vi" ? `Đã nhập ${count} máy chủ từ ~/.ssh/config.` : `Imported ${count} server(s).`
+        translate(lang, "sshConfigImportModal.importedCountServerS", { count })
       );
       onClose();
     } catch (err) {
@@ -75,7 +76,7 @@ export const SshConfigImportModal: React.FC<Props> = ({ onClose }) => {
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-foreground">
-            {lang === "vi" ? "Nhập từ ~/.ssh/config" : "Import from ~/.ssh/config"}
+            {translate(lang, "sshConfigImportModal.importFromSshConfig")}
           </h2>
           <button
             type="button"
@@ -90,19 +91,17 @@ export const SshConfigImportModal: React.FC<Props> = ({ onClose }) => {
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted">
               <Loader2 className="size-4 animate-spin text-primary" />
-              <span>{lang === "vi" ? "Đang quét ~/.ssh/config..." : "Scanning ~/.ssh/config..."}</span>
+              <span>{translate(lang, "sshConfigImportModal.scanningSshConfig")}</span>
             </div>
           ) : candidates.length === 0 ? (
             <div className="py-10 text-center text-xs text-muted">
-              {lang === "vi"
-                ? "Không tìm thấy mục Host nào trong ~/.ssh/config."
-                : "No Host entries found in ~/.ssh/config."}
+              {translate(lang, "sshConfigImportModal.noHostEntriesFoundInSshConfig")}
             </div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
                 <label className="text-xs text-muted">
-                  {lang === "vi" ? "Lưu vào nhóm" : "Target group"}
+                  {translate(lang, "sshConfigImportModal.targetGroup")}
                 </label>
                 <input
                   value={groupName}
@@ -152,7 +151,7 @@ export const SshConfigImportModal: React.FC<Props> = ({ onClose }) => {
             onClick={onClose}
             className="np-btn inline-flex h-8 cursor-pointer items-center rounded-lg px-3 text-xs"
           >
-            {lang === "vi" ? "Hủy" : "Cancel"}
+            {translate(lang, "common.cancel")}
           </button>
           <button
             type="button"
@@ -166,7 +165,7 @@ export const SshConfigImportModal: React.FC<Props> = ({ onClose }) => {
               <Download className="size-3.5" />
             )}
             <span>
-              {lang === "vi" ? `Nhập ${chosen.length} VPS` : `Import ${chosen.length} VPS`}
+              {translate(lang, "sshConfigImportModal.importCountVps", { count: chosen.length })}
             </span>
           </button>
         </div>

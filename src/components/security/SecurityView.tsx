@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Shield,
@@ -271,22 +272,19 @@ export const SecurityView: React.FC = () => {
           <div className="flex items-center gap-2 text-warning">
             <AlertTriangle className="size-4 shrink-0 text-warning" />
             <span>
-              {lang === "vi" ? (
-                <>
-                  Tự hoàn tác sau <strong className="font-mono-code">{countdown}s</strong> nếu không xác nhận.
-                </>
-              ) : (
-                <>
-                  Auto-reverts in <strong className="font-mono-code">{countdown}s</strong> unless confirmed.
-                </>
-              )}
+              {translate(lang, "security.revertCountdown").split("{countdown}").map((part, index) => (
+                <React.Fragment key={index}>
+                  {index > 0 && <strong className="font-mono-code">{countdown}s</strong>}
+                  {part}
+                </React.Fragment>
+              ))}
             </span>
           </div>
           <button
             onClick={() => void handleConfirmKeep()}
             className="px-3 py-1 rounded-md text-xs font-medium np-btn-green cursor-pointer"
           >
-            {lang === "vi" ? "Giữ luật này" : "Keep Rule Now"}
+            {translate(lang, "security.keepRuleNow")}
           </button>
         </div>
       )}
@@ -302,7 +300,7 @@ export const SecurityView: React.FC = () => {
             {ufw?.active ? t("fw.active") : t("fw.inactive")}
           </div>
           <div className="text-[11px] text-muted mt-0.5">
-            {ufw?.rules.length ?? 0} {lang === "vi" ? "luật đang áp dụng" : "rules applied"}
+            {ufw?.rules.length ?? 0} {translate(lang, "security.rulesApplied")}
           </div>
         </div>
 
@@ -326,7 +324,7 @@ export const SecurityView: React.FC = () => {
             {ufw?.defaultOutgoing || "Allow"}
           </div>
           <div className="text-[11px] text-muted mt-0.5">
-            {lang === "vi" ? "Mọi giao diện" : "All interfaces"}
+            {translate(lang, "security.allInterfaces")}
           </div>
         </div>
 
@@ -336,10 +334,10 @@ export const SecurityView: React.FC = () => {
             Fail2ban Jails
           </div>
           <div className="text-lg font-semibold text-foreground mt-2">
-            {f2b?.jails.length ?? 0} {lang === "vi" ? "đang bật" : "Active"}
+            {f2b?.jails.length ?? 0} {translate(lang, "security.active")}
           </div>
           <div className="text-[11px] text-muted mt-0.5">
-            {totalBanned} {lang === "vi" ? "IP đang chặn" : "IPs currently banned"}
+            {totalBanned} {translate(lang, "security.ipsCurrentlyBanned")}
           </div>
         </div>
       </div>

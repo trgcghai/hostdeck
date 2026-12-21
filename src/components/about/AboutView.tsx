@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useState } from "react";
 import {
   BookOpen,
@@ -40,10 +41,10 @@ export const AboutView: React.FC = () => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
-      pushToast("info", lang === "vi" ? "Đã sao chép." : "Copied.");
+      pushToast("info", translate(lang, "about.copied"));
       window.setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      pushToast("error", lang === "vi" ? "Không thể sao chép." : "Clipboard denied.");
+      pushToast("error", translate(lang, "about.clipboardDenied"));
     }
   };
 
@@ -77,21 +78,21 @@ export const AboutView: React.FC = () => {
   const supportLinks = [
     {
       key: "issues",
-      title: lang === "vi" ? "Báo lỗi & Góp ý tính năng" : "Report a Bug / Request Feature",
+      title: translate(lang, "about.reportABugRequestFeature"),
       sub: "github.com/ttkienn/hostdeck/issues",
       url: ISSUES_URL,
       icon: Bug,
     },
     {
       key: "releases",
-      title: lang === "vi" ? "Kiểm tra bản cập nhật mới" : "Check for New Releases",
+      title: translate(lang, "about.checkForNewReleases"),
       sub: "github.com/ttkienn/hostdeck/releases",
       url: RELEASES_URL,
       icon: Download,
     },
     {
       key: "docs",
-      title: lang === "vi" ? "Tài liệu & Hướng dẫn cấu hình MCP" : "Documentation & MCP Setup Guide",
+      title: translate(lang, "about.documentationMcpSetupGuide"),
       sub: "github.com/ttkienn/hostdeck",
       url: REPO_URL,
       icon: BookOpen,
@@ -117,9 +118,7 @@ export const AboutView: React.FC = () => {
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-muted">
-                {lang === "vi"
-                  ? "Ứng dụng quản lý VPS Linux cục bộ trên Windows."
-                  : "Local desktop Linux VPS manager for Windows."}
+                {translate(lang, "about.localDesktopLinuxVpsManagerForWindows")}
               </p>
             </div>
           </div>
@@ -135,7 +134,7 @@ export const AboutView: React.FC = () => {
               ) : (
                 <Copy className="size-3.5" />
               )}
-              <span>{lang === "vi" ? "Chép phiên bản" : "Copy version"}</span>
+              <span>{translate(lang, "about.copyVersion")}</span>
             </button>
             <button
               type="button"
@@ -156,7 +155,7 @@ export const AboutView: React.FC = () => {
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                 <User className="size-3.5 text-primary" />
-                <span>{lang === "vi" ? "Tác giả" : "Author"}</span>
+                <span>{translate(lang, "about.author")}</span>
               </div>
               <span className="text-xs font-medium text-foreground">Thiệu Trung Kiên</span>
             </div>
@@ -182,7 +181,7 @@ export const AboutView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void copyText(c.key, c.copyVal)}
-                        title={lang === "vi" ? "Sao chép" : "Copy"}
+                        title={translate(lang, "about.copy")}
                         className="np-btn inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:text-foreground"
                       >
                         {copiedKey === c.key ? (
@@ -196,7 +195,7 @@ export const AboutView: React.FC = () => {
                         onClick={() => void openUrl(c.url)}
                         className="np-btn inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2.5 text-[11px] font-medium"
                       >
-                        <span>{lang === "vi" ? "Mở" : "Open"}</span>
+                        <span>{translate(lang, "about.open")}</span>
                         <ExternalLink className="size-3" />
                       </button>
                     </div>
@@ -211,7 +210,7 @@ export const AboutView: React.FC = () => {
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                 <LifeBuoy className="size-3.5 text-primary" />
-                <span>{lang === "vi" ? "Liên hệ & Hỗ trợ" : "Support & Links"}</span>
+                <span>{translate(lang, "about.supportLinks")}</span>
               </div>
             </div>
 
@@ -245,9 +244,7 @@ export const AboutView: React.FC = () => {
         {/* Local Storage Info Strip */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-xs text-muted">
           <span>
-            {lang === "vi"
-              ? "Dữ liệu lưu cục bộ tại %APPDATA%\\com.nodepilot.app\\nodepilot.db · Không gửi telemetry."
-              : "Data stored locally at %APPDATA%\\com.nodepilot.app\\nodepilot.db · No telemetry."}
+            {translate(lang, "about.dataStoredLocallyAtAppdataComNodepilotApp")}
           </span>
           <span className="font-mono-code text-[11px] text-foreground">v{APP_VERSION}</span>
         </div>

@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useEffect, useState } from "react";
 import { X, Save, KeyRound, Lock, GitFork, Loader2, Trash2 } from "lucide-react";
 import type { AuthType, ServerRecord, UpsertServerInput } from "../../lib/types";
@@ -44,7 +45,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
       setPort(String(parsed.port));
       setUsername(parsed.username);
       setSshPaste("");
-      pushToast("info", lang === "vi" ? "Đã điền từ lệnh SSH." : "Filled from SSH command.");
+      pushToast("info", translate(lang, "serverFormModal.filledFromSshCommand"));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     }
@@ -67,9 +68,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
     const parsedPort = Number(port);
     if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
       setError(
-        lang === "vi"
-          ? "Cổng SSH phải nằm trong khoảng 1–65535."
-          : "Port must be a valid number between 1 and 65535."
+        translate(lang, "serverFormModal.portMustBeAValidNumberBetween1")
       );
       return;
     }
@@ -104,12 +103,8 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
       pushToast(
         "success",
         initial
-          ? lang === "vi"
-            ? `Đã cập nhật máy chủ "${saved.name}".`
-            : `Updated server "${saved.name}".`
-          : lang === "vi"
-          ? `Đã thêm máy chủ "${saved.name}".`
-          : `Added server "${saved.name}".`
+          ? translate(lang, "serverFormModal.updatedServerName", { name: saved.name })
+          : translate(lang, "serverFormModal.addedServerName", { name: saved.name })
       );
       onClose();
     } catch (err) {
@@ -136,9 +131,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
         <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-foreground">
             {initial
-              ? lang === "vi"
-                ? `Sửa ${initial.name}`
-                : `Edit ${initial.name}`
+              ? translate(lang, "serverFormModal.editName", { name: initial.name })
               : t("dash.addServer")}
           </h2>
           <button
@@ -165,9 +158,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
                   }
                 }}
                 placeholder={
-                  lang === "vi"
-                    ? "Dán nhanh: ssh root@1.2.3.4 -p 2222..."
-                    : "Quick paste: ssh root@1.2.3.4 -p 2222..."
+                  translate(lang, "serverFormModal.quickPasteSshRoot1234")
                 }
                 className="h-8 flex-1 bg-transparent px-2 font-mono-code text-xs text-foreground placeholder:text-muted outline-hidden"
               />
@@ -177,7 +168,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
                 disabled={!sshPaste.trim()}
                 className="np-btn h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium disabled:opacity-40"
               >
-                {lang === "vi" ? "Điền nhanh" : "Parse"}
+                {translate(lang, "serverFormModal.parse")}
               </button>
             </div>
           )}
@@ -185,7 +176,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Tên hiển thị *" : "Display Name *"}
+                {translate(lang, "serverFormModal.displayName")}
               </label>
               <input
                 required
@@ -197,7 +188,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Nhóm / Môi trường" : "Group / Environment"}
+                {translate(lang, "serverFormModal.groupEnvironment")}
               </label>
               <input
                 value={groupName}
@@ -211,7 +202,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
           <div className="grid grid-cols-12 gap-3">
             <div className="col-span-12 sm:col-span-6">
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Địa chỉ IP / Hostname *" : "Hostname / IP *"}
+                {translate(lang, "serverFormModal.hostnameIp")}
               </label>
               <input
                 required
@@ -223,7 +214,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
             </div>
             <div className="col-span-5 sm:col-span-2">
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Cổng *" : "Port *"}
+                {translate(lang, "serverFormModal.port")}
               </label>
               <input
                 required
@@ -235,7 +226,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
             </div>
             <div className="col-span-7 sm:col-span-4">
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Tài khoản SSH *" : "SSH User *"}
+                {translate(lang, "serverFormModal.sshUser")}
               </label>
               <input
                 required
@@ -249,13 +240,13 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
 
           <div>
             <label className="mb-1.5 block text-sm font-medium text-foreground">
-              {lang === "vi" ? "Phương thức xác thực" : "Authentication Method"}
+              {translate(lang, "serverFormModal.authenticationMethod")}
             </label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {[
-                { id: "password" as const, label: lang === "vi" ? "Mật khẩu" : "Password", icon: Lock },
-                { id: "saved_key" as const, label: lang === "vi" ? "Khóa trong két" : "Vault SSH Key", icon: KeyRound },
-                { id: "key" as const, label: lang === "vi" ? "Dán Private Key" : "Inline Key", icon: KeyRound },
+                { id: "password" as const, label: translate(lang, "vault.masterPass"), icon: Lock },
+                { id: "saved_key" as const, label: translate(lang, "serverFormModal.vaultSshKey"), icon: KeyRound },
+                { id: "key" as const, label: translate(lang, "serverFormModal.inlineKey"), icon: KeyRound },
               ].map((opt) => {
                 const Icon = opt.icon;
                 const active = authType === opt.id;
@@ -281,12 +272,10 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
           {authType === "password" && (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Mật khẩu SSH" : "SSH Password"}{" "}
+                {translate(lang, "serverFormModal.sshPassword")}{" "}
                 <span className="font-normal text-muted">
                   {initial?.hasPassword
-                    ? lang === "vi"
-                      ? "(để trống nếu giữ mật khẩu cũ)"
-                      : "(leave blank to keep stored)"
+                    ? translate(lang, "serverFormModal.leaveBlankToKeepStored")
                     : "*"}
                 </span>
               </label>
@@ -304,20 +293,18 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
           {authType === "saved_key" && (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Chọn khóa SSH từ két" : "Select Key from Vault"}
+                {translate(lang, "serverFormModal.selectKeyFromVault")}
               </label>
               {sshKeys.length === 0 ? (
                 <div className="rounded-xl bg-warning-bg px-3.5 py-2.5 text-xs text-warning">
-                  {lang === "vi"
-                    ? "Chưa có khóa SSH nào trong két. Vào mục Khóa SSH để tạo khóa Ed25519 hoặc nhập sẵn."
-                    : "No SSH keys in Vault yet. Go to SSH Keys to generate or import one."}
+                  {translate(lang, "serverFormModal.noSshKeysInVaultYetGoTo")}
                 </div>
               ) : (
                 <CustomSelect
                   value={sshKeyId}
                   onChange={setSshKeyId}
                   align="left"
-                  placeholder={lang === "vi" ? "Chọn khóa SSH..." : "Choose SSH key..."}
+                  placeholder={translate(lang, "serverFormModal.chooseSshKey")}
                   options={sshKeys.map((k) => ({
                     value: k.id,
                     label: `${k.name} (${k.keyType})`,
@@ -334,9 +321,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
                   OpenSSH / PEM Private Key{" "}
                   <span className="font-normal text-muted">
                     {initial?.hasPrivateKey
-                      ? lang === "vi"
-                        ? "(để trống nếu giữ khóa cũ)"
-                        : "(leave blank to keep stored)"
+                      ? translate(lang, "serverFormModal.leaveBlankToKeepStoredLabel")
                       : "*"}
                   </span>
                 </label>
@@ -351,7 +336,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-foreground">
-                  {lang === "vi" ? "Passphrase (không bắt buộc)" : "Key Passphrase (optional)"}
+                  {translate(lang, "serverFormModal.keyPassphraseOptional")}
                 </label>
                 <input
                   type="password"
@@ -376,7 +361,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
                 options={[
                   {
                     value: "",
-                    label: lang === "vi" ? "Kết nối trực tiếp" : "Direct Connection",
+                    label: translate(lang, "serverFormModal.directConnection"),
                   },
                   ...jumpCandidates.map((s) => ({
                     value: s.id,
@@ -387,7 +372,7 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">
-                {lang === "vi" ? "Thẻ phân loại (phẩy để tách)" : "Tags (comma separated)"}
+                {translate(lang, "serverFormModal.tagsCommaSeparated")}
               </label>
               <input
                 value={tagsText}
@@ -400,13 +385,13 @@ export const ServerFormModal: React.FC<Props> = ({ initial, onClose }) => {
 
           <div>
             <label className="mb-1.5 block text-sm font-medium text-foreground">
-              {lang === "vi" ? "Ghi chú" : "Notes"}
+              {translate(lang, "serverFormModal.notes")}
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={lang === "vi" ? "Nhà cung cấp, khu vực, dịch vụ đang chạy..." : "Provider, region, hosted services..."}
+              placeholder={translate(lang, "serverFormModal.providerRegionHostedServices")}
               className="w-full rounded-xl border border-border-strong bg-surface p-3 text-sm text-foreground placeholder:text-muted outline-hidden focus:border-focus focus:ring-2 focus:ring-focus"
             />
           </div>

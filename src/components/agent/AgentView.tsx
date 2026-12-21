@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Zap,
@@ -69,10 +70,8 @@ export const AgentView: React.FC = () => {
     if (!server) return;
     const ok = await askConfirm({
       title:
-        lang === "vi"
-          ? `Gỡ Metrics Agent trên ${server.name}?`
-          : `Uninstall Metrics Agent on ${server.name}?`,
-      confirmLabel: lang === "vi" ? "Gỡ" : "Uninstall",
+        translate(lang, "agent.uninstallMetricsAgentOnName", { name: server.name }),
+      confirmLabel: translate(lang, "agent.uninstall"),
       danger: true,
     });
     if (!ok) return;
@@ -115,7 +114,7 @@ export const AgentView: React.FC = () => {
   if (!server) {
     return (
       <div className="flex h-full items-center justify-center text-xs text-muted">
-        {lang === "vi" ? "Chọn máy chủ ở cột trái." : "Select a server from the sidebar."}
+        {translate(lang, "agent.selectAServerFromTheSidebar")}
       </div>
     );
   }
@@ -125,7 +124,7 @@ export const AgentView: React.FC = () => {
       <div className="flex h-full items-center justify-center p-6">
         <div className="w-full max-w-sm space-y-3 rounded-xl border border-border bg-surface p-6 text-center">
           <div className="text-sm font-semibold text-foreground">
-            {server.name} · {lang === "vi" ? "Ngoại tuyến" : "Offline"}
+            {server.name} · {translate(lang, "agent.offline")}
           </div>
           <button
             onClick={() => void handleConnect()}
@@ -137,7 +136,7 @@ export const AgentView: React.FC = () => {
             ) : (
               <Plug className="size-3.5" />
             )}
-            {lang === "vi" ? "Kết nối" : "Connect"}
+            {translate(lang, "common.connectSsh")}
           </button>
         </div>
       </div>
@@ -145,16 +144,10 @@ export const AgentView: React.FC = () => {
   }
 
   const stateLabel = status?.running
-    ? lang === "vi"
-      ? "Đang chạy"
-      : "Running"
+    ? translate(lang, "agent.running")
     : status?.installed
-      ? lang === "vi"
-        ? "Đã dừng"
-        : "Stopped"
-      : lang === "vi"
-        ? "Chưa cài"
-        : "Not installed";
+      ? translate(lang, "agent.stopped")
+      : translate(lang, "agent.notInstalled");
 
   return (
     <div className="h-full overflow-y-auto p-4 lg:p-5 space-y-4">
@@ -176,14 +169,14 @@ export const AgentView: React.FC = () => {
           className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
         >
           <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-          {lang === "vi" ? "Làm mới" : "Refresh"}
+          {translate(lang, "sftp.sync")}
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-surface p-4">
           <div className="text-[11px] text-muted">
-            {lang === "vi" ? "Trạng thái" : "State"}
+            {translate(lang, "containers.state")}
           </div>
           <div className="mt-1.5 text-sm font-semibold text-foreground">{stateLabel}</div>
         </div>
@@ -201,7 +194,7 @@ export const AgentView: React.FC = () => {
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <div className="text-[11px] text-muted">
-            {lang === "vi" ? "Phiên bản" : "Version"}
+            {translate(lang, "agent.version")}
           </div>
           <div className="mt-1.5 font-mono-code text-sm font-semibold text-foreground">
             {status?.version || "—"}
@@ -225,7 +218,7 @@ export const AgentView: React.FC = () => {
               ) : (
                 <Trash2 className="size-3.5" />
               )}
-              {lang === "vi" ? "Gỡ Agent" : "Uninstall"}
+              {translate(lang, "agent.uninstallLabel")}
             </button>
           ) : (
             <button
@@ -238,7 +231,7 @@ export const AgentView: React.FC = () => {
               ) : (
                 <Download className="size-3.5" />
               )}
-              {lang === "vi" ? "Cài Agent" : "Install"}
+              {translate(lang, "agent.install")}
             </button>
           )}
         </div>

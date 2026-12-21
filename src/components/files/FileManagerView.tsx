@@ -1,3 +1,4 @@
+import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Editor, { DiffEditor, loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
@@ -282,9 +283,7 @@ export const FileManagerView: React.FC = () => {
         await loadRemote(destDir);
         pushToast(
           "success",
-          lang === "vi"
-            ? `Đã tải lên ${paths.length} mục vào ${destDir}.`
-            : `Uploaded ${paths.length} item(s) to ${destDir}.`
+          translate(lang, "fileManager.uploadedItemcountItemSToDestdir", { itemCount: paths.length, destDir })
         );
       }
     },
@@ -304,7 +303,7 @@ export const FileManagerView: React.FC = () => {
       } else {
         destLocal = await saveFileDialog({
           defaultPath: entry.name,
-          title: lang === "vi" ? "Lưu tệp về máy" : "Save file",
+          title: translate(lang, "fileManager.saveFile"),
         });
       }
       if (!destLocal) return;
@@ -329,7 +328,7 @@ export const FileManagerView: React.FC = () => {
           )
         );
         if (localListing?.path) await loadLocal(localListing.path);
-        pushToast("success", lang === "vi" ? `Đã tải xuống ${entry.name}.` : `Downloaded ${entry.name}.`);
+        pushToast("success", translate(lang, "fileManager.downloadedName", { name: entry.name }));
       } catch (err) {
         const msg = extractErrorMessage(err);
         setTransfers((prev) =>
@@ -602,7 +601,7 @@ export const FileManagerView: React.FC = () => {
         setEditor((prev) => (prev ? { ...prev, original: prev.content } : null));
         if (localListing?.path) await loadLocal(localListing.path);
       }
-      pushToast("success", lang === "vi" ? `Đã lưu ${editor.name}.` : `Saved ${editor.name}.`);
+      pushToast("success", translate(lang, "fileManager.savedName", { name: editor.name }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     } finally {
@@ -616,7 +615,7 @@ export const FileManagerView: React.FC = () => {
     const picked = await openFileDialog({
       multiple: true,
       directory: false,
-      title: lang === "vi" ? "Chọn tệp tải lên VPS" : "Select files to upload",
+      title: translate(lang, "fileManager.selectFilesToUpload"),
     });
     if (!picked) return;
     const list = Array.isArray(picked) ? picked : [picked];
@@ -631,7 +630,7 @@ export const FileManagerView: React.FC = () => {
     const picked = await openFileDialog({
       multiple: true,
       directory: true,
-      title: lang === "vi" ? "Chọn thư mục tải lên VPS" : "Select folders to upload",
+      title: translate(lang, "fileManager.selectFoldersToUpload"),
     });
     if (!picked) return;
     const list = Array.isArray(picked) ? picked : [picked];
@@ -645,15 +644,11 @@ export const FileManagerView: React.FC = () => {
     if (!server) return;
     const ok = await askConfirm({
       title:
-        lang === "vi"
-          ? `Xóa ${entry.isDir ? "thư mục" : "tệp"} "${entry.name}"?`
-          : `Delete "${entry.name}"?`,
+        translate(lang, entry.isDir ? "files.deleteFolder" : "files.deleteFile", { name: entry.name }),
       message: entry.isDir
-        ? lang === "vi"
-          ? `Toàn bộ nội dung bên trong ${entry.path} sẽ bị xóa vĩnh viễn.`
-          : `All contents inside ${entry.path} will be permanently deleted.`
+        ? translate(lang, "fileManager.allContentsInsidePathWillBePermanentlyDeleted", { path: entry.path })
         : entry.path,
-      confirmLabel: lang === "vi" ? "Xóa" : "Delete",
+      confirmLabel: translate(lang, "common.deleteServer"),
       danger: true,
     });
     if (!ok) return;
@@ -661,7 +656,7 @@ export const FileManagerView: React.FC = () => {
     try {
       await api.sftpDelete(server.id, entry.path, entry.isDir);
       await loadRemote(remotePath);
-      pushToast("success", lang === "vi" ? `Đã xóa ${entry.name}.` : `Deleted ${entry.name}.`);
+      pushToast("success", translate(lang, "fileManager.deletedName", { name: entry.name }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err));
     }
@@ -755,7 +750,7 @@ export const FileManagerView: React.FC = () => {
             className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium"
           >
             <FolderUp className="size-3.5 text-muted" />
-            <span>{lang === "vi" ? "Tải thư mục" : "Upload folder"}</span>
+            <span>{translate(lang, "fileManager.uploadFolder")}</span>
           </button>
 
           <button
@@ -774,7 +769,7 @@ export const FileManagerView: React.FC = () => {
               setInputDialog({
                 mode: "mkdir",
                 title: t("sftp.newFolder"),
-                placeholder: lang === "vi" ? "Tên thư mục..." : "Folder name...",
+                placeholder: translate(lang, "fileManager.folderName"),
                 value: "",
               })
             }
@@ -790,7 +785,7 @@ export const FileManagerView: React.FC = () => {
               setInputDialog({
                 mode: "mkfile",
                 title: t("sftp.newFile"),
-                placeholder: lang === "vi" ? "Tên tệp..." : "File name...",
+                placeholder: translate(lang, "fileManager.fileName"),
                 value: "",
               })
             }
@@ -831,21 +826,21 @@ export const FileManagerView: React.FC = () => {
               className="np-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium"
             >
               <Eye className="size-3.5 text-muted" />
-              <span>{lang === "vi" ? "Mở" : "Open"}</span>
+              <span>{translate(lang, "about.open")}</span>
             </button>
             <button
               type="button"
               onClick={() =>
                 setInputDialog({
                   mode: "rename",
-                  title: lang === "vi" ? "Đổi tên" : "Rename",
+                  title: translate(lang, "fileManager.rename"),
                   placeholder: selectedRemote.name,
                   value: selectedRemote.name,
                   targetEntry: selectedRemote,
                 })
               }
               className="np-btn inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground"
-              title={lang === "vi" ? "Đổi tên" : "Rename"}
+              title={translate(lang, "fileManager.rename")}
             >
               <Pencil className="size-3.5" />
             </button>
@@ -950,7 +945,7 @@ export const FileManagerView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => void openLocalEntry(entry)}
-                              title={lang === "vi" ? "Mở tệp" : "Open"}
+                              title={translate(lang, "fileManager.open")}
                               className="cursor-pointer rounded p-1 text-muted hover:bg-item-hover hover:text-foreground"
                             >
                               <Eye className="size-3.5" />
@@ -959,7 +954,7 @@ export const FileManagerView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void uploadLocalPaths([entry.path])}
-                            title={lang === "vi" ? `Tải lên ${remotePath}` : `Upload to ${remotePath}`}
+                            title={translate(lang, "fileManager.uploadToRemotepath", { remotePath })}
                             className="cursor-pointer rounded p-1 text-muted hover:bg-primary-light hover:text-primary"
                           >
                             <Upload className="size-3.5" />
@@ -976,7 +971,7 @@ export const FileManagerView: React.FC = () => {
           {dropHoverPane === "local" && (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-primary/10 backdrop-blur-[1px]">
               <div className="rounded-xl bg-surface px-4 py-2.5 text-xs font-medium text-primary shadow-popover">
-                {lang === "vi" ? "Thả để tải về thư mục này" : "Drop to download here"}
+                {translate(lang, "fileManager.dropToDownloadHere")}
               </div>
             </div>
           )}
@@ -1123,7 +1118,7 @@ export const FileManagerView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void openRemoteEntry(entry)}
-                            title={lang === "vi" ? "Mở" : "Open"}
+                            title={translate(lang, "about.open")}
                             className="cursor-pointer rounded p-1 text-muted hover:bg-item-hover hover:text-foreground"
                           >
                             <Eye className="size-3.5" />
@@ -1143,13 +1138,13 @@ export const FileManagerView: React.FC = () => {
                             onClick={() =>
                               setInputDialog({
                                 mode: "rename",
-                                title: lang === "vi" ? "Đổi tên" : "Rename",
+                                title: translate(lang, "fileManager.rename"),
                                 placeholder: entry.name,
                                 value: entry.name,
                                 targetEntry: entry,
                               })
                             }
-                            title={lang === "vi" ? "Đổi tên" : "Rename"}
+                            title={translate(lang, "fileManager.rename")}
                             className="cursor-pointer rounded p-1 text-muted hover:bg-item-hover hover:text-foreground"
                           >
                             <Pencil className="size-3.5" />
@@ -1170,9 +1165,7 @@ export const FileManagerView: React.FC = () => {
                 {visibleRemote.length === 0 && !loadingRemote && (
                   <tr>
                     <td colSpan={4} className="py-10 text-center text-xs text-muted">
-                      {lang === "vi"
-                        ? "Thư mục trống · Kéo tệp từ Windows thả vào đây để tải lên."
-                        : "Empty folder · Drop files from Windows here to upload."}
+                      {translate(lang, "fileManager.emptyFolderDropFilesFromWindowsHereTo")}
                     </td>
                   </tr>
                 )}
@@ -1186,9 +1179,7 @@ export const FileManagerView: React.FC = () => {
               <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-surface px-4 py-2.5 text-xs font-medium text-primary shadow-popover">
                 <Upload className="size-4" />
                 <span>
-                  {lang === "vi"
-                    ? `Thả để tải lên ${remotePath}`
-                    : `Drop to upload to ${remotePath}`}
+                  {translate(lang, "fileManager.dropToUploadToRemotepath", { remotePath })}
                 </span>
               </div>
             </div>
@@ -1206,12 +1197,10 @@ export const FileManagerView: React.FC = () => {
           <span>
             {t("sftp.transferQueue")}
             {activeCount > 0
-              ? ` · ${activeCount} ${lang === "vi" ? "đang truyền" : "active"}`
+              ? ` · ${activeCount} ${translate(lang, "fileManager.active")}`
               : transfers.length > 0
               ? ` · ${transfers.length}`
-              : lang === "vi"
-              ? " · Kéo thả tệp/thư mục từ Windows vào khung VPS để tải lên"
-              : " · Drag files or folders from Windows onto the VPS pane"}
+              : translate(lang, "fileManager.dragFilesOrFoldersFromWindowsOntoThe")}
           </span>
           <ChevronDown className={`size-3.5 transition ${queueOpen ? "" : "-rotate-90"}`} />
         </button>
@@ -1328,7 +1317,7 @@ export const FileManagerView: React.FC = () => {
               <h3 className="truncate text-sm font-semibold text-foreground">{binaryPrompt.name}</h3>
               <p className="mt-1 text-xs text-muted">
                 {formatBytes(binaryPrompt.size)} ·{" "}
-                {lang === "vi" ? "Tệp nhị phân" : "Binary file"}
+                {translate(lang, "fileManager.binaryFile")}
               </p>
             </div>
             <div className="flex items-center justify-end gap-2">
@@ -1341,7 +1330,7 @@ export const FileManagerView: React.FC = () => {
                 }}
                 className="np-btn h-8 cursor-pointer rounded-lg px-3 text-xs font-medium"
               >
-                {lang === "vi" ? "Mở dạng chữ" : "Open as text"}
+                {translate(lang, "fileManager.openAsText")}
               </button>
               <button
                 type="button"
@@ -1434,7 +1423,7 @@ export const FileManagerView: React.FC = () => {
                 </span>
                 {editor.content !== editor.original && (
                   <span className="rounded bg-warning-bg px-1.5 py-0.5 text-[10px] font-medium text-warning">
-                    {lang === "vi" ? "Chưa lưu" : "Modified"}
+                    {translate(lang, "fileManager.modified")}
                   </span>
                 )}
               </div>
@@ -1512,7 +1501,7 @@ export const FileManagerView: React.FC = () => {
                   <div className="text-[11px] font-medium text-muted">{t("sftp.history")}</div>
                   {backups.length === 0 ? (
                     <div className="text-xs text-muted">
-                      {lang === "vi" ? "Chưa có bản sao lưu." : "No snapshots yet."}
+                      {translate(lang, "fileManager.noSnapshotsYet")}
                     </div>
                   ) : (
                     backups.map((bk) => (
@@ -1547,12 +1536,12 @@ export const FileManagerView: React.FC = () => {
                               setEditor((prev) =>
                                 prev ? { ...prev, content: bk.content, original: bk.content } : null
                               );
-                              pushToast("success", lang === "vi" ? "Đã khôi phục." : "Restored.");
+                              pushToast("success", translate(lang, "fileManager.restored"));
                             }}
                             className="np-btn flex h-7 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md text-[11px]"
                           >
                             <RotateCcw className="size-3" />
-                            <span>{lang === "vi" ? "Khôi phục" : "Restore"}</span>
+                            <span>{translate(lang, "aiOps.restore")}</span>
                           </button>
                         </div>
                       </div>
