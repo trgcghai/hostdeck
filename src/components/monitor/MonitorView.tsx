@@ -1,3 +1,4 @@
+import { ContainerOverviewPanel } from "./ContainerOverviewPanel";
 import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -44,7 +45,6 @@ import {
 import type {
   AuditLogRecord,
   CloudflareOverview,
-  DockerOverview,
   Fail2BanStatus,
   MetricHistoryPoint,
   ProxyOverview,
@@ -69,7 +69,6 @@ export const MonitorView: React.FC = () => {
     theme,
     hideIps,
     setServerMetrics,
-    setDockerCount,
     setActiveSection,
     openAddServerModal,
     deleteServerById,
@@ -89,14 +88,12 @@ export const MonitorView: React.FC = () => {
   const [connecting, setConnecting] = useState(false);
   const [demoStarting, setDemoStarting] = useState(false);
 
-  const [dockerOv, setDockerOv] = useState<DockerOverview | null>(null);
   const [proxyOv, setProxyOv] = useState<ProxyOverview | null>(null);
   const [cfOv, setCfOv] = useState<CloudflareOverview | null>(null);
   const [ufwStatus, setUfwStatus] = useState<UfwStatus | null>(null);
   const [f2bStatus, setF2bStatus] = useState<Fail2BanStatus | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [backupCount, setBackupCount] = useState<number>(0);
-  const [busyContainer, setBusyContainer] = useState<string | null>(null);
 
   const [cmdModalOpen, setCmdModalOpen] = useState(false);
   const [quickCmd, setQuickCmd] = useState("uptime && free -h && df -h /");
@@ -119,8 +116,7 @@ export const MonitorView: React.FC = () => {
 
   const fetchOverviewPanels = useCallback(async () => {
     if (!server || !server.connected) return;
-    const [dRes, pRes, cRes, uRes, fRes, aRes, bRes] = await Promise.allSettled([
-      api.dockerOverview(server.id),
+    const [pRes, cRes, uRes, fRes, aRes, bRes] = await Promise.allSettled([
       api.proxyOverview(server.id),
       api.cfTunnelOverview(server.id),
       api.securityUfwStatus(server.id),
@@ -128,21 +124,16 @@ export const MonitorView: React.FC = () => {
       api.listAuditLogs(6),
       api.backupListJobs(server.id),
     ]);
-    if (dRes.status === "fulfilled") {
-      setDockerOv(dRes.value);
-      setDockerCount(server.id, dRes.value.containers.length);
-    }
     if (pRes.status === "fulfilled") setProxyOv(pRes.value);
     if (cRes.status === "fulfilled") setCfOv(cRes.value);
     if (uRes.status === "fulfilled") setUfwStatus(uRes.value);
     if (fRes.status === "fulfilled") setF2bStatus(fRes.value);
     if (aRes.status === "fulfilled") setAuditLogs(aRes.value);
     if (bRes.status === "fulfilled") setBackupCount(bRes.value.length);
-  }, [server, setDockerCount]);
+  }, [server]);
 
   useEffect(() => {
     if (!server) return;
-    setDockerOv(null);
     setProxyOv(null);
     setCfOv(null);
     setUfwStatus(null);
@@ -214,25 +205,6 @@ export const MonitorView: React.FC = () => {
       pushToast("error", extractErrorMessage(err));
     } finally {
       setDemoStarting(false);
-    }
-  };
-
-  const handleContainerQuickAction = async (id: string, action: "restart" | "start") => {
-    if (!server) return;
-    setBusyContainer(id);
-    try {
-      await api.dockerContainerAction(server.id, id, action);
-      const ov = await api.dockerOverview(server.id);
-      setDockerOv(ov);
-      setDockerCount(server.id, ov.containers.length);
-      pushToast(
-        "success",
-        translate(lang, "monitor.containerActionCompleted", { action })
-      );
-    } catch (err) {
-      pushToast("error", extractErrorMessage(err));
-    } finally {
-      setBusyContainer(null);
     }
   };
 
@@ -377,8 +349,6 @@ export const MonitorView: React.FC = () => {
     mem: h.memTotalMb > 0 ? Number(((h.memUsedMb / h.memTotalMb) * 100).toFixed(1)) : 0,
   }));
 
-  const runningContainers = dockerOv?.containers.filter((c) => c.state === "running").length ?? 0;
-  const totalContainers = dockerOv?.containers.length ?? 0;
   const ufwPorts = (ufwStatus?.rules ?? [])
     .filter((r) => r.action.toUpperCase().includes("ALLOW"))
     .slice(0, 4)
@@ -548,7 +518,7 @@ export const MonitorView: React.FC = () => {
 
       {/* 2:1 Asymmetric Grid */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        {/* Left 2 Columns: Resource History Chart + Docker Containers */}
+        {/* Left 2 Columns: Resource History Chart + Container Overviews */}
         <div className="min-w-0 space-y-4 xl:col-span-2">
           <section className="rounded-xl border border-border bg-surface p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -638,86 +608,8 @@ export const MonitorView: React.FC = () => {
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("sec.docker")} ({runningContainers}/{totalContainers} {t("dash.running")})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setActiveSection("docker")}
-                className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-item-hover"
-              >
-                {t("dash.manage")}
-              </button>
-            </div>
-
-            {dockerOv && dockerOv.containers.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs font-medium text-muted">
-                      <th className="px-5 py-2.5">Container</th>
-                      <th className="px-3 py-2.5 whitespace-nowrap">{translate(lang, "containers.ports")}</th>
-                      <th className="px-3 py-2.5 whitespace-nowrap">RAM</th>
-                      <th className="px-3 py-2.5 whitespace-nowrap">{translate(lang, "fw.status")}</th>
-                      <th className="px-5 py-2.5 text-right whitespace-nowrap">{translate(lang, "containers.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {dockerOv.containers.slice(0, 6).map((c) => {
-                      const isRunning = c.state === "running";
-                      const busy = busyContainer === c.id;
-                      return (
-                        <tr key={c.id} className="transition-colors hover:bg-surface-hover">
-                          <td className="px-5 py-3 font-medium whitespace-nowrap text-foreground">
-                            {c.name}
-                          </td>
-                          <td className="max-w-[140px] truncate px-3 py-3 font-mono-code text-xs text-muted">
-                            {c.ports || "—"}
-                          </td>
-                          <td className="px-3 py-3 text-xs whitespace-nowrap tabular-nums text-foreground">
-                            {c.memUsage ? c.memUsage.split("/")[0].trim() : "0 MB"}
-                          </td>
-                          <td className="px-3 py-3 whitespace-nowrap">
-                            <StatusBadge tone={isRunning ? "success" : "error"}>
-                              {isRunning ? (translate(lang, "agent.running")) : c.state}
-                            </StatusBadge>
-                          </td>
-                          <td className="px-5 py-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void handleContainerQuickAction(
-                                  c.id,
-                                  isRunning ? "restart" : "start"
-                                )
-                              }
-                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary-hover disabled:opacity-50"
-                            >
-                              {isRunning ? (
-                                <RotateCcw className="size-3.5 text-muted" />
-                              ) : (
-                                <Play className="size-3.5 text-success" />
-                              )}
-                              <span>{isRunning ? t("dash.restart") : t("dash.start")}</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="flex h-36 items-center justify-center text-sm text-muted">
-                {dockerOv === null
-                  ? translate(lang, "monitor.loadingContainers")
-                  : translate(lang, "monitor.noDockerContainersFound")}
-              </div>
-            )}
-          </section>
+          <ContainerOverviewPanel key={`docker-${server.id}`} engine="docker" serverId={server.id} />
+          <ContainerOverviewPanel key={`podman-${server.id}`} engine="podman" serverId={server.id} />
         </div>
 
         {/* Right 1 Column */}

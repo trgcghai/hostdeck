@@ -613,7 +613,7 @@ const DICT: Record<string, { vi: string; en: string }> = {
   "monitor.avail": { vi: "Còn trống", en: "Avail" },
   "monitor.pollEvery": { vi: "Cập nhật mỗi", en: "Poll every" },
   "monitor.loadingContainers": { vi: "Đang tải danh sách container...", en: "Loading containers..." },
-  "monitor.noDockerContainersFound": { vi: "Không có container Docker nào.", en: "No Docker containers found." },
+  "monitor.containerLoadFailed": { vi: "Không thể tải danh sách container {engine}.", en: "Could not load {engine} containers." },
   "monitor.noTunnelOrNginxSite": { vi: "Chưa bật Cloudflare Tunnel hoặc Nginx.", en: "No tunnel or Nginx site." },
   "monitor.configure": { vi: "Cấu hình", en: "Configure" },
   "monitor.fail2banStopped": { vi: "Fail2ban chưa chạy", en: "Fail2ban stopped" },
