@@ -2499,6 +2499,64 @@ pub struct LocalDirListing {
     pub entries: Vec<LocalFileEntry>,
 }
 
+#[cfg(windows)]
+fn local_drive_roots() -> AppResult<Vec<String>> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLogicalDrives() -> u32;
+    }
+    // SAFETY: This Windows API takes no pointers or arguments.
+    let mask = unsafe { GetLogicalDrives() };
+    if mask == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok((b'A'..=b'Z')
+        .filter(|letter| mask & (1 << (letter - b'A')) != 0)
+        .map(|letter| format!("{}:\\", char::from(letter)))
+        .collect())
+}
+
+#[tauri::command]
+pub fn local_list_drives(state: State<'_, AppState>) -> AppResult<Vec<String>> {
+    let _ = state.vault.get_key()?;
+    #[cfg(windows)]
+    return local_drive_roots();
+    #[cfg(not(windows))]
+    Ok(vec!["/".into()])
+}
+
+fn local_display_path(path: &std::path::Path) -> String {
+    let path = path.to_string_lossy();
+    #[cfg(windows)]
+    {
+        if let Some(share) = path.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{share}");
+        }
+        if let Some(drive_path) = path.strip_prefix(r"\\?\") {
+            if drive_path.as_bytes().get(1) == Some(&b':') {
+                return drive_path.to_string();
+            }
+        }
+    }
+    path.into_owned()
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_drive_roots_and_share_paths() {
+    use std::path::Path;
+    let roots = local_drive_roots().unwrap();
+    let current = std::env::current_dir().unwrap();
+    assert!(roots.iter().all(|root| Path::new(root).is_absolute()));
+    if let Some(std::path::Component::Prefix(prefix)) = current.components().next() {
+        if let std::path::Prefix::Disk(letter) = prefix.kind() {
+            assert!(roots.contains(&format!("{}:\\", char::from(letter))));
+        }
+    }
+    assert_eq!(local_display_path(Path::new(r"\\?\D:\")), r"D:\");
+    assert_eq!(local_display_path(Path::new(r"\\?\UNC\server\share\Hồ sơ")), r"\\server\share\Hồ sơ");
+}
+
 #[tauri::command]
 pub async fn local_list_dir(
     state: State<'_, AppState>,
@@ -2522,7 +2580,7 @@ pub async fn local_list_dir(
             Err(_) => continue,
         };
         let name = entry.file_name().to_string_lossy().to_string();
-        let full = entry.path().to_string_lossy().to_string();
+        let full = local_display_path(&entry.path());
         let modified = meta
             .modified()
             .ok()
@@ -2542,24 +2600,9 @@ pub async fn local_list_dir(
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
 
-    let clean_path = canonical
-        .to_string_lossy()
-        .trim_start_matches(r"\\?\")
-        .to_string();
-    let parent = canonical.parent().map(|p| {
-        p.to_string_lossy()
-            .trim_start_matches(r"\\?\")
-            .to_string()
-    });
-    for e in &mut entries {
-        if e.path.starts_with(r"\\?\") {
-            e.path = e.path.trim_start_matches(r"\\?\").to_string();
-        }
-    }
-
     Ok(LocalDirListing {
-        path: clean_path,
-        parent,
+        path: local_display_path(&canonical),
+        parent: canonical.parent().map(local_display_path),
         entries,
     })
 }

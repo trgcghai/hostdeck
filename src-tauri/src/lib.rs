@@ -273,6 +273,7 @@ pub fn run() {
             commands::vault_change_master_password,
             commands::vault_export_backup,
             commands::vault_import_backup,
+            commands::local_list_drives,
             commands::local_list_dir,
             commands::local_read_file,
             commands::local_write_file,
@@ -375,6 +376,18 @@ mod integration_tests {
             .await
             .expect("sftp list /etc/nginx");
         assert!(entries.iter().any(|e| e.name == "nginx.conf"));
+
+        let filename = format!("Hostdeck hồ sơ {}.txt", uuid::Uuid::new_v4());
+        let source = std::env::temp_dir().join(&filename);
+        let destination = source.with_extension("download");
+        std::fs::write(&source, b"drive transfer").unwrap();
+        sftp::upload_path(&pool, &server_id, source.to_str().unwrap(), "/tmp")
+            .await.expect("upload from local directory");
+        sftp::download_file(&pool, &server_id, &format!("/tmp/{filename}"), destination.to_str().unwrap())
+            .await.expect("download to local directory");
+        assert_eq!(std::fs::read(&destination).unwrap(), b"drive transfer");
+        std::fs::remove_file(source).unwrap();
+        std::fs::remove_file(destination).unwrap();
 
         let orig = sftp::read_text_file(&pool, &server_id, "/etc/nginx/nginx.conf")
             .await

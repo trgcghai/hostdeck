@@ -558,6 +558,7 @@ export const api = {
     invoke<VaultExportSummary>("vault_export_backup", { exportPassphrase, destPath }),
   vaultImportBackup: (importPassphrase: string, srcPath: string) =>
     invoke<VaultImportSummary>("vault_import_backup", { importPassphrase, srcPath }),
+  localListDrives: () => invoke<string[]>("local_list_drives"),
   localListDir: (path?: string | null) =>
     invoke<LocalDirListing>("local_list_dir", { path: path ?? null }),
   localReadFile: (path: string) =>
