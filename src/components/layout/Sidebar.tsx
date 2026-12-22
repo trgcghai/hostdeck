@@ -163,7 +163,7 @@ export const Sidebar: React.FC = () => {
                       : "text-foreground hover:bg-item-hover"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-1.5 h-6">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
                         className={`size-1.5 shrink-0 rounded-full ${
