@@ -189,8 +189,8 @@ export const DiagnosticsView: React.FC = () => {
               {bench.publicIp ? maskHost(bench.publicIp, hideIps) : "N/A"}
             </div>
             <div className="font-mono-code text-xs text-muted">
-              1.1.1.1: <span className="text-success">{bench.pingCloudflareMs ?? "—"}ms</span>{" "}
-              · 8.8.8.8: <span className="text-primary">{bench.pingGoogleMs ?? "—"}ms</span>
+              1.1.1.1: <span className="text-success">{bench.pingCloudflareMs ?? "-"}ms</span>{" "}
+              · 8.8.8.8: <span className="text-primary">{bench.pingGoogleMs ?? "-"}ms</span>
             </div>
           </div>
         </div>

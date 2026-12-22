@@ -563,7 +563,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                         </span>
                       </td>
                       <td className="py-2.5 pr-3 font-mono-code text-[11px] text-muted max-w-40 truncate">
-                        {c.ports || "—"}
+                        {c.ports || "-"}
                       </td>
                       <td className="py-2.5 pr-3 font-mono-code text-foreground whitespace-nowrap">
                         {c.cpuPct || "0.0%"}
@@ -790,7 +790,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                   <div className="p-3 rounded bg-surface border border-border-strong">
                     <div className="text-muted text-[11px]">{t("containers.ports")}</div>
                     <div className="text-foreground mt-1 truncate">
-                      {selectedContainer.ports || "—"}
+                      {selectedContainer.ports || "-"}
                     </div>
                   </div>
                 </div>

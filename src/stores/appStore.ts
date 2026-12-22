@@ -96,6 +96,7 @@ interface AppState {
 
   setActiveSection: (section: ActiveSection) => void;
   closeTab: (section: ActiveSection) => void;
+  closeTabs: (section: ActiveSection, scope: "others" | "left" | "right") => void;
   setSelectedServerId: (id: string | null) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setMobileNavOpen: (open: boolean) => void;
@@ -212,6 +213,16 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? remaining[remaining.length - 1] ?? "fleet"
           : s.activeSection;
       return { openTabs: remaining, activeSection: nextActive };
+    }),
+
+  closeTabs: (section, scope) =>
+    set((state) => {
+      const index = state.openTabs.indexOf(section);
+      if (index < 0) return state;
+      const openTabs = scope === "others" ? [section]
+        : scope === "left" ? state.openTabs.slice(index)
+        : state.openTabs.slice(0, index + 1);
+      return { openTabs, activeSection: openTabs.includes(state.activeSection) ? state.activeSection : section };
     }),
 
   setSelectedServerId: (selectedServerId) => set({ selectedServerId }),

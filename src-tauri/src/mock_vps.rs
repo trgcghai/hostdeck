@@ -929,7 +929,7 @@ udp   UNCONN 0      0      0.0.0.0:51820       0.0.0.0:*         users:((\"wireg
 
         match bin {
             "help" => (
-                "NodePilot Demo Ubuntu Shell — Available commands:\n  ls [path], cd [path], pwd, cat <file>, uname [-a], uptime, free [-h],\n  df [-h], ps, ss, systemctl, journalctl, ufw, fail2ban-client, crontab,\n  whoami, hostname, date, echo <text>, clear, exit\n"
+                "NodePilot Demo Ubuntu Shell - Available commands:\n  ls [path], cd [path], pwd, cat <file>, uname [-a], uptime, free [-h],\n  df [-h], ps, ss, systemctl, journalctl, ufw, fail2ban-client, crontab,\n  whoami, hostname, date, echo <text>, clear, exit\n"
                     .into(),
                 0,
             ),

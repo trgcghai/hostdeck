@@ -180,7 +180,7 @@ pub async fn create_or_update_site(
     let out = pool.exec_command(server_id, &cmd, 20).await?;
     if out.exit_code != 0 {
         return Err(AppError::Ssh(format!(
-            "Nginx validation failed — rolled back automatically:\n{}{}",
+            "Nginx validation failed - rolled back automatically:\n{}{}",
             out.stdout, out.stderr
         )));
     }

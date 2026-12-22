@@ -101,7 +101,7 @@ export function ContainerOverviewPanel({ engine, serverId }: Props) {
                       {c.name}
                     </td>
                     <td className="max-w-35 truncate px-3 py-3 font-mono-code text-xs text-muted">
-                      {c.ports || "—"}
+                      {c.ports || "-"}
                     </td>
                     <td className="px-3 py-3 text-xs whitespace-nowrap tabular-nums text-foreground">
                       {c.memUsage ? c.memUsage.split("/")[0].trim() : "0 MB"}

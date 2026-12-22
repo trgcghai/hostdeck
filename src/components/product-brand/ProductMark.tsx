@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-// Hostdeck logo — Hướng 1: Khối chữ B / Cổng trạm (Bastion Gate)
+// Hostdeck logo - Hướng 1: Khối chữ B / Cổng trạm (Bastion Gate)
 export function ProductMark(props: ComponentProps<"svg">) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>

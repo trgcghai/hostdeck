@@ -72,7 +72,7 @@ export const HostKeyModal: React.FC = () => {
           <div className="rounded-xl bg-background p-3">
             <div className="mb-1 text-[11px] font-medium text-muted">SHA-256</div>
             <div className="break-all font-mono-code text-xs text-foreground">
-              {hostKeyPrompt.result.fingerprint || "—"}
+              {hostKeyPrompt.result.fingerprint || "-"}
             </div>
           </div>
 

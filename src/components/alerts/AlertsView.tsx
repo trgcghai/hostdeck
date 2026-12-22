@@ -272,7 +272,7 @@ export const AlertsView: React.FC = () => {
                           </td>
                           <td className="py-2.5 font-mono-code text-muted">{r.cooldownMins}m</td>
                           <td className="py-2.5 font-mono-code text-[11px] text-muted">
-                            {r.lastTriggeredAt ? formatDateTime(r.lastTriggeredAt) : "—"}
+                            {r.lastTriggeredAt ? formatDateTime(r.lastTriggeredAt) : "-"}
                           </td>
                           <td className="py-2.5 pr-4 text-right">
                             <button

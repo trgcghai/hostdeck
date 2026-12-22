@@ -438,7 +438,7 @@ export const MonitorView: React.FC = () => {
               </span>
             </div>
             <p className="mt-2.5 text-2xl font-semibold tabular-nums text-foreground">
-              {metrics ? `${metrics.cpuPct.toFixed(1)}%` : "—"}
+              {metrics ? `${metrics.cpuPct.toFixed(1)}%` : "-"}
             </p>
             <div className="mt-2">
               <ProgressBar value={metrics?.cpuPct ?? 0} />
@@ -447,7 +447,7 @@ export const MonitorView: React.FC = () => {
               Load:{" "}
               {metrics
                 ? `${metrics.load1.toFixed(2)} · ${metrics.load5.toFixed(2)}`
-                : "—"}
+                : "-"}
             </p>
           </div>
 
@@ -480,7 +480,7 @@ export const MonitorView: React.FC = () => {
               </span>
             </div>
             <p className="mt-2.5 text-2xl font-semibold tabular-nums text-foreground">
-              {rootDisk ? diskUsedGb.toFixed(1) : "—"}{" "}
+              {rootDisk ? diskUsedGb.toFixed(1) : "-"}{" "}
               <span className="text-sm font-normal text-muted">
                 {rootDisk ? `/ ${diskTotalGb.toFixed(0)} GB` : ""}
               </span>
@@ -503,10 +503,10 @@ export const MonitorView: React.FC = () => {
               </span>
             </div>
             <p className="mt-2.5 text-xl font-semibold tabular-nums text-foreground">
-              {metrics ? formatSpeed(metrics.totalRxBps) : "—"}
+              {metrics ? formatSpeed(metrics.totalRxBps) : "-"}
             </p>
             <p className="mt-1.5 truncate text-xs tabular-nums text-muted">
-              ↑ {metrics ? formatSpeed(metrics.totalTxBps) : "—"}
+              ↑ {metrics ? formatSpeed(metrics.totalTxBps) : "-"}
             </p>
             <p className="mt-1 truncate text-xs tabular-nums text-muted">
               {translate(lang, "monitor.pollEvery")}{" "}

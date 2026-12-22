@@ -189,7 +189,7 @@ export const AgentView: React.FC = () => {
         <div className="rounded-xl border border-border bg-surface p-4">
           <div className="text-[11px] text-muted">RAM (RSS)</div>
           <div className="mt-1.5 font-mono-code text-sm font-semibold text-foreground">
-            {status?.memRssKb ? `${(status.memRssKb / 1024).toFixed(1)} MB` : "—"}
+            {status?.memRssKb ? `${(status.memRssKb / 1024).toFixed(1)} MB` : "-"}
           </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
@@ -197,7 +197,7 @@ export const AgentView: React.FC = () => {
             {translate(lang, "agent.version")}
           </div>
           <div className="mt-1.5 font-mono-code text-sm font-semibold text-foreground">
-            {status?.version || "—"}
+            {status?.version || "-"}
           </div>
         </div>
       </div>

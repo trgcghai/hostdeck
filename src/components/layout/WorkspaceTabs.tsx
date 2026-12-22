@@ -80,6 +80,7 @@ export const WorkspaceTabs: React.FC = () => {
     activeSection,
     setActiveSection,
     closeTab,
+    closeTabs,
     servers,
     selectedServerId,
   } = useAppStore();
@@ -88,6 +89,39 @@ export const WorkspaceTabs: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 76, left: 240 });
   const btnRef = useRef<HTMLButtonElement | null>(null);
+  const [context, setContext] = useState<{ section: ActiveSection; x: number; y: number } | null>(null);
+  const contextRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const targetIndex = context ? openTabs.indexOf(context.section) : -1;
+
+  function openContext(section: ActiveSection, trigger: HTMLButtonElement, x: number, y: number) {
+    triggerRef.current = trigger;
+    setMenuOpen(false);
+    setContext({ section, x, y });
+  }
+
+  React.useLayoutEffect(() => {
+    const menu = contextRef.current;
+    if (!context || !menu) return;
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(0, Math.min(context.x, window.innerWidth - rect.width)) + "px";
+    menu.style.top = Math.max(0, Math.min(context.y, window.innerHeight - rect.height)) + "px";
+    (menu.querySelector<HTMLButtonElement>("button:enabled") ?? menu).focus();
+  }, [context]);
+
+  useEffect(() => {
+    if (!context) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!contextRef.current?.contains(event.target as Node)) setContext(null);
+    };
+    window.addEventListener("pointerdown", dismiss);
+    return () => window.removeEventListener("pointerdown", dismiss);
+  }, [context]);
+
+  function dismissContext() {
+    setContext(null);
+    triggerRef.current?.focus();
+  }
   const selectedServer = servers.find((s) => s.id === selectedServerId) ?? null;
 
   const toggleMenu = () => {
@@ -123,15 +157,30 @@ export const WorkspaceTabs: React.FC = () => {
           return (
             <div
               key={sec}
-              onClick={() => setActiveSection(sec)}
-              className={`group flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+              onContextMenu={(event) => {
+                event.preventDefault();
+                const trigger = event.currentTarget.querySelector("button")!;
+                openContext(sec, trigger, event.clientX, event.clientY);
+              }}
+              className={`group flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                 active
                   ? "bg-tab-selected text-foreground"
                   : "text-muted hover:bg-item-hover hover:text-foreground"
               }`}
             >
-              <Icon className={`size-3.5 shrink-0 ${active ? "text-primary" : "text-muted"}`} />
-              <span className="whitespace-nowrap">{label}</span>
+              <button type="button" aria-haspopup="menu" aria-expanded={context?.section === sec}
+                aria-current={active ? "page" : undefined}
+                className="flex h-full cursor-pointer items-center gap-1.5"
+                onClick={() => setActiveSection(sec)}
+                onKeyDown={(event) => {
+                  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+                  event.preventDefault();
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  openContext(sec, event.currentTarget, rect.left, rect.bottom);
+                }}>
+                <Icon className={`size-3.5 shrink-0 ${active ? "text-primary" : "text-muted"}`} />
+                <span className="whitespace-nowrap">{label}</span>
+              </button>
               {openTabs.length > 1 && (
                 <button
                   type="button"
@@ -165,6 +214,38 @@ export const WorkspaceTabs: React.FC = () => {
       >
         <Plus className="size-3.5" />
       </button>
+
+      {context && targetIndex >= 0 && (
+        <div ref={contextRef} role="menu" tabIndex={-1} aria-label={t("tabs.actions")}
+          className="fixed z-50 w-52 rounded-xl border border-border bg-surface-overlay p-1 shadow-popover"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setContext(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              dismissContext();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"));
+              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              if (items.length) items[(index + step + items.length) % items.length].focus();
+            }
+          }}>
+          {(["others", "left", "right"] as const).map((scope) => (
+            <button key={scope} type="button" role="menuitem" tabIndex={-1}
+              disabled={scope === "left" ? targetIndex === 0 : scope === "right" ? targetIndex === openTabs.length - 1 : openTabs.length === 1}
+              onClick={() => {
+                closeTabs(context.section, scope);
+                dismissContext();
+              }}
+              className="block h-8 w-full rounded-lg px-2.5 text-left text-xs hover:bg-item-hover focus-visible:bg-item-hover disabled:opacity-40">
+              {t(`tabs.close.${scope}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {menuOpen && (
         <>

@@ -8,6 +8,7 @@ import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plug
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Folder,
+  HardDrive,
   FileText,
   Image as ImageIcon,
   Upload,
@@ -142,10 +143,12 @@ export const FileManagerView: React.FC = () => {
 
   // Local pane state
   const [localListing, setLocalListing] = useState<LocalDirListing | null>(null);
+  const [driveRoots, setDriveRoots] = useState<string[] | null>(null);
+  const localRequest = useRef(0);
   const [selectedLocal, setSelectedLocal] = useState<LocalFileEntry | null>(null);
   const [loadingLocal, setLoadingLocal] = useState(false);
 
-  // Remote pane state — universal root "/"
+  // Remote pane state - universal root "/"
   const [remotePath, setRemotePath] = useState("/");
   const [remoteEntries, setRemoteEntries] = useState<SftpEntry[]>([]);
   const [selectedRemote, setSelectedRemote] = useState<SftpEntry | null>(null);
@@ -184,16 +187,32 @@ export const FileManagerView: React.FC = () => {
   serverRef.current = server;
 
   const loadLocal = useCallback(
-    async (path?: string | null) => {
+    async (path?: string | null, showDrives = false) => {
+      const request = ++localRequest.current;
       setLoadingLocal(true);
       try {
-        const res = await api.localListDir(path);
-        setLocalListing(res);
+        if (showDrives) {
+          const roots = await api.localListDrives();
+          if (request !== localRequest.current) return;
+          setDriveRoots(roots);
+          setLocalListing(null);
+        } else {
+          const listing = await api.localListDir(path);
+          if (request !== localRequest.current) return;
+          setLocalListing(listing);
+          setDriveRoots(null);
+        }
         setSelectedLocal(null);
       } catch (err) {
-        pushToast("error", extractErrorMessage(err));
+        if (request === localRequest.current) {
+          const language = useAppStore.getState().lang;
+          pushToast("error", translate(language, "sftp.browseError", {
+            location: path || translate(language, showDrives ? "sftp.thisPc" : "sftp.local"),
+            detail: extractErrorMessage(err),
+          }));
+        }
       } finally {
-        setLoadingLocal(false);
+        if (request === localRequest.current) setLoadingLocal(false);
       }
     },
     [pushToast]
@@ -307,6 +326,7 @@ export const FileManagerView: React.FC = () => {
         });
       }
       if (!destLocal) return;
+      const request = localRequest.current;
 
       setQueueOpen(true);
       const tid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -327,7 +347,7 @@ export const FileManagerView: React.FC = () => {
             item.id === tid ? { ...item, status: "completed", sizeBytes: bytes } : item
           )
         );
-        if (localListing?.path) await loadLocal(localListing.path);
+        if (request === localRequest.current && localListing?.path) await loadLocal(localListing.path);
         pushToast("success", translate(lang, "fileManager.downloadedName", { name: entry.name }));
       } catch (err) {
         const msg = extractErrorMessage(err);
@@ -400,7 +420,7 @@ export const FileManagerView: React.FC = () => {
 
       if (internalDrag.kind === "local" && inRect(remotePaneRef.current)) {
         setDropHoverPane("remote");
-      } else if (internalDrag.kind === "remote" && !internalDrag.isDir && inRect(localPaneRef.current)) {
+      } else if (internalDrag.kind === "remote" && !internalDrag.isDir && localListing?.path && inRect(localPaneRef.current)) {
         setDropHoverPane("local");
       } else {
         setDropHoverPane(null);
@@ -418,8 +438,8 @@ export const FileManagerView: React.FC = () => {
         void uploadLocalPaths([current.path]);
       } else if (current.kind === "remote" && target === "local" && !current.isDir) {
         const entry = remoteEntries.find((r) => r.path === current.path);
-        if (entry) {
-          void downloadRemoteEntry(entry, localListing?.path ?? null);
+        if (entry && localListing?.path) {
+          void downloadRemoteEntry(entry, localListing.path);
         }
       }
     };
@@ -662,7 +682,7 @@ export const FileManagerView: React.FC = () => {
     }
   };
 
-  // Safe Input Modal submit (mkdir / mkfile / rename — NEVER window.prompt!)
+  // Safe Input Modal submit (mkdir / mkfile / rename - NEVER window.prompt!)
   const handleInputDialogSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!server || !inputDialog || !inputDialog.value.trim()) return;
@@ -798,7 +818,7 @@ export const FileManagerView: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              void loadLocal(localListing?.path);
+              void loadLocal(localListing?.path, driveRoots !== null);
               void loadRemote(remotePath);
             }}
             title={t("common.refresh")}
@@ -867,14 +887,24 @@ export const FileManagerView: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2">
             <span className="truncate text-xs font-semibold text-foreground">
-              {t("sftp.local")} · <span className="font-mono-code font-normal text-muted">{localListing?.path || "~"}</span>
+              {t("sftp.local")} · <span className="font-mono-code font-normal text-muted">{driveRoots !== null ? t("sftp.thisPc") : localListing?.path || "~"}</span>
             </span>
-            {localListing?.parent && (
+            {driveRoots === null && (
               <button
                 type="button"
-                onClick={() => void loadLocal(localListing.parent)}
+                onClick={() => void loadLocal(null, true)}
+                className="np-btn ml-auto inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs"
+              >
+                <HardDrive className="size-3.5" />{t("sftp.thisPc")}
+              </button>
+            )}
+            {localListing && (
+              <button
+                type="button"
+                onClick={() => void loadLocal(localListing.parent, !localListing.parent)}
                 className="cursor-pointer rounded-md p-1 text-muted hover:bg-item-hover hover:text-foreground"
-                title="Lên 1 cấp"
+                title={t("sftp.parentFolder")}
+                aria-label={t("sftp.parentFolder")}
               >
                 <ArrowUp className="size-3.5" />
               </button>
@@ -882,6 +912,18 @@ export const FileManagerView: React.FC = () => {
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {driveRoots !== null ? (
+              <div className="p-2">
+                {driveRoots.map((root) => (
+                  <button key={root} type="button" onClick={() => void loadLocal(root)}
+                    className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-surface-hover">
+                    <HardDrive className="size-4 text-primary" />
+                    <span className="font-mono-code">{root}</span>
+                  </button>
+                ))}
+                {driveRoots.length === 0 && <p className="p-2 text-xs text-muted">{t("sftp.noDrives")}</p>}
+              </div>
+            ) : (
             <table className="w-full border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-border text-[11px] text-muted">
@@ -934,7 +976,7 @@ export const FileManagerView: React.FC = () => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono-code text-[11px] text-muted">
-                        {entry.isDir ? "—" : formatBytes(entry.size)}
+                        {entry.isDir ? "-" : formatBytes(entry.size)}
                       </td>
                       <td
                         className="whitespace-nowrap py-1.5 pr-3 text-right"
@@ -966,6 +1008,7 @@ export const FileManagerView: React.FC = () => {
                 })}
               </tbody>
             </table>
+            )}
           </div>
 
           {dropHoverPane === "local" && (
@@ -1105,10 +1148,10 @@ export const FileManagerView: React.FC = () => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono-code text-[11px] text-muted">
-                        {entry.isDir ? "—" : formatBytes(entry.size)}
+                        {entry.isDir ? "-" : formatBytes(entry.size)}
                       </td>
                       <td className="hidden whitespace-nowrap py-1.5 pr-2 font-mono-code text-[11px] text-muted xl:table-cell">
-                        {entry.permissions || "—"}
+                        {entry.permissions || "-"}
                       </td>
                       <td
                         className="whitespace-nowrap py-1.5 pr-3 text-right"

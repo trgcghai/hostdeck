@@ -347,7 +347,7 @@ export const PortsView: React.FC = () => {
                               )}
                             </div>
                           ) : (
-                            <span className="text-[11px] text-muted">—</span>
+                            <span className="text-[11px] text-muted">-</span>
                           )}
                         </td>
                       </tr>
