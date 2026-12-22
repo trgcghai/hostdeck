@@ -47,6 +47,10 @@ const DICT: Record<string, { vi: string; en: string }> = {
   "sec.settings": { vi: "Cài đặt", en: "Settings" },
   "sec.about": { vi: "Tác giả & Hỗ trợ", en: "About & Support" },
   "tabs.newTab": { vi: "Mở tab", en: "New tab" },
+  "tabs.actions": { vi: "Thao tác với tab", en: "Tab actions" },
+  "tabs.close.others": { vi: "Đóng các tab khác", en: "Close Others" },
+  "tabs.close.left": { vi: "Đóng các tab bên trái", en: "Close All to the Left" },
+  "tabs.close.right": { vi: "Đóng các tab bên phải", en: "Close All to the Right" },
 
   // Status bar
   "status.connectedNodes": { vi: "online", en: "online" },

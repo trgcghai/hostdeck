@@ -191,7 +191,7 @@ export const FleetView: React.FC = () => {
 
       {/* Server List */}
       {filtered.length === 0 ? (
-        <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-border bg-surface px-6 py-12 text-center">
+        <div className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-border bg-surface px-6 py-12 text-center">
           <span className="flex size-10 items-center justify-center rounded-xl bg-background text-muted">
             <Server className="size-5" />
           </span>
@@ -266,13 +266,13 @@ export const FleetView: React.FC = () => {
                           </span>
                           <div className="min-w-0">
                             <p
-                              className="max-w-[200px] 2xl:max-w-[260px] truncate text-sm font-medium text-foreground"
+                              className="max-w-50 2xl:max-w-65 truncate text-sm font-medium text-foreground"
                               title={srv.name}
                             >
                               {srv.name}
                             </p>
                             <p
-                              className={`mt-0.5 max-w-[220px] 2xl:max-w-[300px] truncate text-xs text-muted ${
+                              className={`mt-0.5 max-w-55 2xl:max-w-75 truncate text-xs text-muted ${
                                 hideIps ? "" : "font-mono-code"
                               }`}
                             >
