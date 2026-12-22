@@ -385,7 +385,7 @@ pub async fn collect_server_metrics(
                 if !channels.is_empty() {
                     let ch_clone = channels.clone();
                     let ev_id = ev.id.clone();
-                    let title = format!("{} — {}", ev.rule_name, ev.server_name);
+                    let title = format!("{} - {}", ev.rule_name, ev.server_name);
                     let msg = ev.message.clone();
                     let (delivered, _) = alerts::dispatch_to_channels(&ch_clone, &title, &msg).await;
                     let _ = state.db.update_alert_event_delivered(&ev_id, delivered);
@@ -978,7 +978,7 @@ pub async fn security_ufw_confirm_keep(
         "ufw.confirm",
         &token,
         "ok",
-        "Confirmed SSH connectivity — anti-lockout rollback cancelled",
+        "Confirmed SSH connectivity - anti-lockout rollback cancelled",
     );
     Ok(())
 }

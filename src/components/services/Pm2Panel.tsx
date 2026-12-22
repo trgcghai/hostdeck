@@ -188,7 +188,7 @@ export const Pm2Panel: React.FC<Props> = ({ serverId, serverName }) => {
                       {formatBytes(p.memoryBytes)}
                     </td>
                     <td className="py-2.5 text-right font-mono-code text-muted">
-                      {online ? formatUptime(Math.floor(p.uptimeMs / 1000)) : "—"}
+                      {online ? formatUptime(Math.floor(p.uptimeMs / 1000)) : "-"}
                     </td>
                     <td className="py-2.5 text-right font-mono-code tabular-nums text-muted">
                       {p.restarts}

@@ -11,7 +11,7 @@ export function formatSpeed(bytesPerSec: number): string {
 }
 
 export function formatUptime(totalSecs: number): string {
-  if (!Number.isFinite(totalSecs) || totalSecs < 0) return "—";
+  if (!Number.isFinite(totalSecs) || totalSecs < 0) return "-";
   const days = Math.floor(totalSecs / 86400);
   const hours = Math.floor((totalSecs % 86400) / 3600);
   const mins = Math.floor((totalSecs % 3600) / 60);
@@ -21,7 +21,7 @@ export function formatUptime(totalSecs: number): string {
 }
 
 export function formatTime(epochSecs: number): string {
-  if (!epochSecs) return "—";
+  if (!epochSecs) return "-";
   const ms = epochSecs > 1e12 ? epochSecs : epochSecs * 1000;
   return new Date(ms).toLocaleTimeString([], {
     hour: "2-digit",
@@ -31,7 +31,7 @@ export function formatTime(epochSecs: number): string {
 }
 
 export function formatDateTime(epochSecs: number): string {
-  if (!epochSecs) return "—";
+  if (!epochSecs) return "-";
   const ms = epochSecs > 1e12 ? epochSecs : epochSecs * 1000;
   return new Date(ms).toLocaleString([], {
     year: "numeric",

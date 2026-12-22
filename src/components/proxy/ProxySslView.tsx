@@ -679,7 +679,7 @@ export const ProxySslView: React.FC = () => {
                         ? cf.edgeLocations.join(", ")
                         : cf.activeConnections > 0
                         ? `${cf.activeConnections} active`
-                        : "—"}
+                        : "-"}
                     </div>
                   </div>
                 </div>
@@ -766,7 +766,7 @@ export const ProxySslView: React.FC = () => {
                         <div className="truncate font-mono-code text-[11px] text-muted">{tun.id}</div>
                       </div>
                       <span className="shrink-0 font-mono-code text-[11px] text-muted">
-                        {tun.connections || "—"}
+                        {tun.connections || "-"}
                       </span>
                     </div>
                   ))}

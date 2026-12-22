@@ -409,7 +409,7 @@ export const SecurityView: React.FC = () => {
                       </td>
                       <td className="py-2.5 pr-3 font-mono-code text-muted">IN</td>
                       <td className="py-2.5 pr-3 font-mono-code text-foreground">{r.from}</td>
-                      <td className="py-2.5 pr-3 text-muted">{r.comment || "—"}</td>
+                      <td className="py-2.5 pr-3 text-muted">{r.comment || "-"}</td>
                       <td className="py-2.5 pr-3">
                         <span className="inline-flex w-8 h-4 rounded-full bg-emerald-500 p-0.5 items-center justify-end">
                           <span className="w-3 h-3 rounded-full bg-white" />

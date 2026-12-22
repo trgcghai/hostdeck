@@ -148,7 +148,7 @@ export const FileManagerView: React.FC = () => {
   const [selectedLocal, setSelectedLocal] = useState<LocalFileEntry | null>(null);
   const [loadingLocal, setLoadingLocal] = useState(false);
 
-  // Remote pane state — universal root "/"
+  // Remote pane state - universal root "/"
   const [remotePath, setRemotePath] = useState("/");
   const [remoteEntries, setRemoteEntries] = useState<SftpEntry[]>([]);
   const [selectedRemote, setSelectedRemote] = useState<SftpEntry | null>(null);
@@ -682,7 +682,7 @@ export const FileManagerView: React.FC = () => {
     }
   };
 
-  // Safe Input Modal submit (mkdir / mkfile / rename — NEVER window.prompt!)
+  // Safe Input Modal submit (mkdir / mkfile / rename - NEVER window.prompt!)
   const handleInputDialogSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!server || !inputDialog || !inputDialog.value.trim()) return;
@@ -976,7 +976,7 @@ export const FileManagerView: React.FC = () => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono-code text-[11px] text-muted">
-                        {entry.isDir ? "—" : formatBytes(entry.size)}
+                        {entry.isDir ? "-" : formatBytes(entry.size)}
                       </td>
                       <td
                         className="whitespace-nowrap py-1.5 pr-3 text-right"
@@ -1148,10 +1148,10 @@ export const FileManagerView: React.FC = () => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono-code text-[11px] text-muted">
-                        {entry.isDir ? "—" : formatBytes(entry.size)}
+                        {entry.isDir ? "-" : formatBytes(entry.size)}
                       </td>
                       <td className="hidden whitespace-nowrap py-1.5 pr-2 font-mono-code text-[11px] text-muted xl:table-cell">
-                        {entry.permissions || "—"}
+                        {entry.permissions || "-"}
                       </td>
                       <td
                         className="whitespace-nowrap py-1.5 pr-3 text-right"

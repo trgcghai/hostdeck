@@ -103,7 +103,7 @@ export const CommandPalette: React.FC = () => {
       const hostDisp = maskHost(srv.host, hideIps);
       list.push({
         id: `srv-dash-${srv.id}`,
-        label: `${srv.name} — ${t("sec.monitor")}`,
+        label: `${srv.name} - ${t("sec.monitor")}`,
         subtitle: hideIps
           ? `${srv.groupName}${srv.osInfo ? ` · ${srv.osInfo}` : ""}`
           : `${srv.username}@${hostDisp}:${srv.port} (${srv.groupName})`,
@@ -116,7 +116,7 @@ export const CommandPalette: React.FC = () => {
       });
       list.push({
         id: `srv-ssh-${srv.id}`,
-        label: `${srv.name} — Terminal`,
+        label: `${srv.name} - Terminal`,
         subtitle: `SSH -> ${hostDisp}`,
         group: gSrv,
         icon: Terminal,

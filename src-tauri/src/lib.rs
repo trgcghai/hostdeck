@@ -63,7 +63,7 @@ pub fn run() {
                 if let Ok(quit_item) = MenuItem::with_id(app, "tray_quit", "Thoát Hostdeck", true, None::<&str>) {
                     if let Ok(menu) = Menu::with_items(app, &[&show_item, &quit_item]) {
                         let mut builder = TrayIconBuilder::with_id("hostdeck-tray")
-                            .tooltip("Hostdeck — Linux VPS & MCP")
+                            .tooltip("Hostdeck - Linux VPS & MCP")
                             .menu(&menu)
                             .show_menu_on_left_click(false)
                             .on_menu_event(|app_handle, event| match event.id.as_ref() {
