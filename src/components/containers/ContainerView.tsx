@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Play,
   Square,
@@ -16,9 +16,11 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
 import { useT } from "../../lib/i18n";
+import type { clients } from "../../lib/containerService";
+import { useContainerOverview, useContainerDetails } from "../../hooks/useContainerQueries";
 import { api } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/format";
-import type { DockerContainer, DockerOverview } from "../../lib/types";
+import type { DockerContainer } from "../../lib/types";
 
 const COMPOSE_TEMPLATES = [
   {
@@ -43,35 +45,11 @@ const COMPOSE_TEMPLATES = [
   },
 ];
 
-const clients = {
-  docker: {
-    overview: api.dockerOverview,
-    containerAction: api.dockerContainerAction,
-    containerLogs: api.dockerContainerLogs,
-    pruneSystem: api.dockerPruneSystem,
-    deployCompose: api.dockerDeployCompose,
-    pullImage: api.dockerPullImage,
-    removeImage: api.dockerRemoveImage,
-    composeAction: api.dockerComposeAction,
-  },
-  podman: {
-    overview: api.podmanOverview,
-    containerAction: api.podmanContainerAction,
-    containerLogs: api.podmanContainerLogs,
-    pruneSystem: api.podmanPruneSystem,
-    deployCompose: api.podmanDeployCompose,
-    pullImage: api.podmanPullImage,
-    removeImage: api.podmanRemoveImage,
-    composeAction: api.podmanComposeAction,
-  },
-};
-
 function shellArg(value: string) {
   return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
 export function ContainerView({ engine }: { engine: keyof typeof clients }) {
-  const client = clients[engine];
   const isPodman = engine === "podman";
   const {
     servers,
@@ -92,8 +70,11 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
   const [tab, setTab] = useState<
     "containers" | "images" | "volumes" | "networks" | "compose"
   >("containers");
-  const [overview, setOverview] = useState<DockerOverview | null>(null);
-  const [loading, setLoading] = useState(true);
+  const serverId = server?.id ?? "";
+  const connected = Boolean(server?.connected);
+  const { query, actions } = useContainerOverview(serverId, engine, connected);
+  const overview = query.data;
+  const loading = query.isFetching;
   const [connecting, setConnecting] = useState(false);
   const [filter, setFilter] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -105,8 +86,6 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
   >("logs");
   const [followLogs, setFollowLogs] = useState(false);
   const [logFilter, setLogFilter] = useState("");
-  const [logsText, setLogsText] = useState("");
-  const [inspectText, setInspectText] = useState("");
   const [execCmd, setExecCmd] = useState("ls -la");
   const [execOutput, setExecOutput] = useState("");
   const [execBusy, setExecBusy] = useState(false);
@@ -125,92 +104,39 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
   const [envContent, setEnvContent] = useState("");
   const [deploying, setDeploying] = useState(false);
 
-  const loadOverview = useCallback(async () => {
-    if (!server?.connected) return;
-    setLoading(true);
-    try {
-      const ov = await client.overview(server.id);
-      setOverview(ov);
-      setContainerCount(server.id, ov.containers.length);
-      setSelectedId((prev) =>
-        prev && ov.containers.some((c) => c.id === prev)
-          ? prev
-          : (ov.containers[0]?.id ?? null),
-      );
-    } catch (err) {
-      pushToast("error", extractErrorMessage(err, t));
-    } finally {
-      setLoading(false);
-    }
-  }, [server, setContainerCount, pushToast, client, t]);
-
   useEffect(() => {
-    if (server?.connected) {
-      void loadOverview();
-    } else {
-      setOverview(null);
-    }
-  }, [server?.id, server?.connected, loadOverview]);
+    if (overview && connected)
+      setContainerCount(serverId, overview.containers.length);
+  }, [overview, connected, serverId, setContainerCount]);
 
-  const selectedContainer: DockerContainer | null =
-    overview?.containers.find((c) => c.id === selectedId) ?? null;
-
-  const loadLogs = useCallback(async () => {
-    if (!server?.connected || !selectedContainer) return;
-    try {
-      const txt = await client.containerLogs(
-        server.id,
-        selectedContainer.id,
-        120,
-      );
-      setLogsText(txt || t("containers.noLogs"));
-    } catch (err) {
-      setLogsText(t("containers.logError", { detail: extractErrorMessage(err, t) }));
-    }
-  }, [server, selectedContainer, client, t]);
-
-  useEffect(() => {
-    if (!selectedContainer || !server?.connected) return;
-    if (bottomTab === "logs") {
-      void loadLogs();
-    } else if (bottomTab === "inspect") {
-      void api
-        .execQuickCommand(
-          server.id,
-          `${engine} inspect ${shellArg(selectedContainer.id)}`,
-        )
-        .then((r) => setInspectText(r.stdout || r.stderr))
-        .catch((e) => setInspectText(extractErrorMessage(e, t)));
-    } else if (bottomTab === "env") {
-      void api
-        .execQuickCommand(
-          server.id,
-          `${engine} inspect --format '{{range .Config.Env}}{{println .}}{{end}}' ${shellArg(selectedContainer.id)}`,
-        )
-        .then((r) => setInspectText(r.stdout || t("containers.noEnv")))
-        .catch((e) => setInspectText(extractErrorMessage(e, t)));
-    }
-  }, [selectedContainer?.id, bottomTab, server?.connected, loadLogs]);
-
-  useEffect(() => {
-    if (
-      !followLogs ||
-      bottomTab !== "logs" ||
-      !selectedContainer ||
-      !server?.connected
-    )
-      return;
-    const id = window.setInterval(() => {
-      void loadLogs();
-    }, 2500);
-    return () => window.clearInterval(id);
-  }, [
-    followLogs,
+  const selectedContainer =
+    overview?.containers.find((c) => c.id === selectedId) ??
+    overview?.containers[0] ??
+    null;
+  const details = useContainerDetails(
+    serverId,
+    engine,
+    selectedContainer?.id ?? "",
+    tab === "containers" && connected,
     bottomTab,
-    selectedContainer?.id,
-    server?.connected,
-    loadLogs,
-  ]);
+    followLogs,
+  );
+  const [clearedLogs, setClearedLogs] = useState<{
+    id?: string;
+    updatedAt: number;
+  }>();
+  const logsCleared =
+    clearedLogs?.id === selectedContainer?.id &&
+    clearedLogs?.updatedAt === details.dataUpdatedAt;
+  const logsText = logsCleared
+    ? ""
+    : details.error
+      ? extractErrorMessage(details.error, t)
+      : details.data || (details.isSuccess ? t("containers.noLogs") : "");
+  const inspectText = details.error
+    ? extractErrorMessage(details.error, t)
+    : details.data ||
+      (details.isSuccess && bottomTab === "env" ? t("containers.noEnv") : "");
 
   const handleContainerAction = async (
     c: DockerContainer,
@@ -228,9 +154,15 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
       return;
     setBusyId(c.id);
     try {
-      await client.containerAction(server.id, c.id, action);
-      await loadOverview();
-      pushToast("success", t("containers.completed", { name: c.name, action: t(`containers.action.${action}`) }));
+      await actions.containerAction.mutateAsync([server.id, c.id, action]);
+
+      pushToast(
+        "success",
+        t("containers.completed", {
+          name: c.name,
+          action: t(`containers.action.${action}`),
+        }),
+      );
     } catch (err) {
       pushToast("error", extractErrorMessage(err, t));
     } finally {
@@ -273,10 +205,12 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
       return;
     setBusyId("prune");
     try {
-      const result = await client.pruneSystem(server.id);
+      const result = await actions.pruneSystem.mutateAsync([server.id]);
       if (result.exitCode !== 0)
-        throw new Error(result.stderr || result.stdout || t("containers.pruneFailed"));
-      await loadOverview();
+        throw new Error(
+          result.stderr || result.stdout || t("containers.pruneFailed"),
+        );
+
       pushToast("success", t("containers.pruned", { engine: engineName }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err, t));
@@ -290,16 +224,19 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
     if (!server) return;
     setDeploying(true);
     try {
-      const out = await client.deployCompose(server.id, {
-        stackName: stackName.trim(),
-        stackDir: stackDir.trim(),
-        composeYaml,
-        envContent,
-        pullFirst: true,
-      });
+      const out = await actions.deployCompose.mutateAsync([
+        server.id,
+        {
+          stackName: stackName.trim(),
+          stackDir: stackDir.trim(),
+          composeYaml,
+          envContent,
+          pullFirst: true,
+        },
+      ]);
       if (out.exitCode === 0) {
         setDeployOpen(false);
-        await loadOverview();
+
         pushToast("success", t("containers.deployed", { name: stackName }));
       } else {
         pushToast(
@@ -390,14 +327,17 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
     );
   }
 
-  if (isPodman && !loading && !overview?.installed) {
+  if (
+    (!overview && query.isError) ||
+    (isPodman && overview && !overview.installed)
+  ) {
     return (
       <div className="h-full flex items-center justify-center gap-3 text-xs text-muted">
         {overview ? t("containers.unavailable") : t("containers.loadFailed")}
         <button
           className="np-btn rounded px-2 py-1"
           disabled={loading}
-          onClick={() => void loadOverview()}
+          onClick={() => void query.refetch()}
         >
           {t("common.refresh")}
         </button>
@@ -426,6 +366,12 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
 
   return (
     <div className="h-full flex flex-col p-4 gap-3.5 overflow-hidden">
+      {query.isError && overview && (
+        <div role="status" className="text-xs text-muted">
+          {extractErrorMessage(query.error, t)} · {t("containers.lastUpdated")}{" "}
+          {new Date(query.dataUpdatedAt).toLocaleTimeString()}
+        </div>
+      )}
       {/* Top Bar matching Screenshot 4 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="inline-flex items-center bg-surface border border-border-strong rounded-md p-0.5 gap-0.5">
@@ -479,7 +425,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
             />
           </div>
           <button
-            onClick={() => void loadOverview()}
+            onClick={() => void query.refetch()}
             disabled={loading}
             className="p-1.5 rounded-md np-btn cursor-pointer"
             title={t("common.refresh")}
@@ -515,13 +461,27 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 bg-surface z-10">
                 <tr className="border-b border-border text-[11px] text-muted">
-                  <th className="py-2.5 pl-4 pr-3 font-medium">{t("sftp.name")}</th>
-                  <th className="py-2.5 pr-3 font-medium">{t("containers.image")}</th>
-                  <th className="py-2.5 pr-3 font-medium">{t("containers.state")}</th>
-                  <th className="py-2.5 pr-3 font-medium">{t("containers.ports")}</th>
-                  <th className="py-2.5 pr-3 font-medium">{t("dash.cpuUsage")}</th>
-                  <th className="py-2.5 pr-3 font-medium">{t("dash.memory")}</th>
-                  <th className="py-2.5 pr-3 font-medium">{t("containers.uptime")}</th>
+                  <th className="py-2.5 pl-4 pr-3 font-medium">
+                    {t("sftp.name")}
+                  </th>
+                  <th className="py-2.5 pr-3 font-medium">
+                    {t("containers.image")}
+                  </th>
+                  <th className="py-2.5 pr-3 font-medium">
+                    {t("containers.state")}
+                  </th>
+                  <th className="py-2.5 pr-3 font-medium">
+                    {t("containers.ports")}
+                  </th>
+                  <th className="py-2.5 pr-3 font-medium">
+                    {t("dash.cpuUsage")}
+                  </th>
+                  <th className="py-2.5 pr-3 font-medium">
+                    {t("dash.memory")}
+                  </th>
+                  <th className="py-2.5 pr-3 font-medium">
+                    {t("containers.uptime")}
+                  </th>
                   <th className="py-2.5 pr-4 font-medium text-right">
                     {t("containers.actions")}
                   </th>
@@ -530,7 +490,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
               <tbody className="divide-y divide-border text-xs">
                 {containers.map((c) => {
                   const running = c.state === "running";
-                  const selected = c.id === selectedId;
+                  const selected = c.id === selectedContainer?.id;
                   const busy = busyId === c.id;
                   return (
                     <tr
@@ -538,7 +498,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                       onClick={() => setSelectedId(c.id)}
                       className={`cursor-pointer transition ${
                         selected
-                          ? "bg-secondary border-l-2 border-l-blue-500"
+                          ? "bg-primary-light"
                           : "hover:bg-surface-hover"
                       }`}
                     >
@@ -579,56 +539,29 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-1">
-                          {running ? (
-                            <button
-                              onClick={() =>
-                                void handleContainerAction(c, "stop")
-                              }
-                              disabled={busy}
-                              className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Square className="w-2.5 h-2.5 text-danger fill-red-400" />
-                              {t("dash.stop")}
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() =>
-                                void handleContainerAction(c, "start")
-                              }
-                              disabled={busy}
-                              className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Play className="w-2.5 h-2.5 text-success fill-emerald-400" />
-                              {t("dash.start")}
-                            </button>
-                          )}
-                          <button
-                            onClick={() =>
-                              void handleContainerAction(c, "restart")
-                            }
-                            disabled={busy}
-                            className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <RotateCcw className="w-2.5 h-2.5" />
-                            {t("dash.restart")}
-                          </button>
-                          <button
-                            onClick={() => void handleOpenContainerShell(c)}
-                            className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Terminal className="w-2.5 h-2.5" />
-                            {t("sec.terminal")}
-                          </button>
-                          <button
-                            onClick={() =>
-                              void handleContainerAction(c, "remove")
-                            }
-                            disabled={busy}
-                            className="p-1.5 rounded text-muted hover:text-danger hover:bg-secondary cursor-pointer"
-                            title={t("containers.remove")}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {([
+                            [running ? "stop" : "start", running ? Square : Play],
+                            ["restart", RotateCcw],
+                            ["terminal", Terminal],
+                            ["remove", Trash2],
+                          ] as const).map(([action, Icon]) => {
+                            const label = `${action === "terminal" ? t("sec.terminal") : t(`containers.action.${action}`)} ${c.name}`;
+                            return (
+                              <button
+                                key={action}
+                                type="button"
+                                title={label}
+                                aria-label={label}
+                                disabled={busy && action !== "terminal"}
+                                onClick={() => action === "terminal"
+                                  ? void handleOpenContainerShell(c)
+                                  : void handleContainerAction(c, action)}
+                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded np-btn disabled:opacity-50"
+                              >
+                                <Icon className={`size-3.5 ${action === "remove" || action === "stop" ? "text-danger" : action === "start" ? "text-success" : ""}`} />
+                              </button>
+                            );
+                          })}
                         </div>
                       </td>
                     </tr>
@@ -640,7 +573,9 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                       colSpan={8}
                       className="py-10 text-center text-xs text-muted"
                     >
-                      {loading ? t("containers.loading") : t("containers.noContainers")}
+                      {loading
+                        ? t("containers.loading")
+                        : t("containers.noContainers")}
                     </td>
                   </tr>
                 )}
@@ -705,7 +640,12 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                     {t("sftp.download")}
                   </button>
                   <button
-                    onClick={() => setLogsText("")}
+                    onClick={() =>
+                      setClearedLogs({
+                        id: selectedContainer?.id,
+                        updatedAt: details.dataUpdatedAt,
+                      })
+                    }
                     className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Eraser className="w-3 h-3" />
@@ -741,7 +681,9 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                       type="text"
                       value={execCmd}
                       onChange={(e) => setExecCmd(e.target.value)}
-                      placeholder={t("containers.command", { name: selectedContainer.name })}
+                      placeholder={t("containers.command", {
+                        name: selectedContainer.name,
+                      })}
                       className="flex-1 px-2.5 py-1.5 rounded np-input font-mono-code text-xs"
                     />
                     <button
@@ -749,7 +691,9 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                       disabled={execBusy}
                       className="px-3 py-1.5 rounded text-xs font-medium np-btn-primary cursor-pointer"
                     >
-                      {execBusy ? t("containers.executing") : t("containers.tab.exec")}
+                      {execBusy
+                        ? t("containers.executing")
+                        : t("containers.tab.exec")}
                     </button>
                     <button
                       type="button"
@@ -770,25 +714,33 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
               ) : bottomTab === "stats" ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono-code">
                   <div className="p-3 rounded bg-surface border border-border-strong">
-                    <div className="text-muted text-[11px]">{t("containers.container")}</div>
+                    <div className="text-muted text-[11px]">
+                      {t("containers.container")}
+                    </div>
                     <div className="text-foreground mt-1">
                       {selectedContainer.name}
                     </div>
                   </div>
                   <div className="p-3 rounded bg-surface border border-border-strong">
-                    <div className="text-muted text-[11px]">{t("dash.cpuUsage")}</div>
+                    <div className="text-muted text-[11px]">
+                      {t("dash.cpuUsage")}
+                    </div>
                     <div className="text-foreground mt-1">
                       {selectedContainer.cpuPct || "0.0%"}
                     </div>
                   </div>
                   <div className="p-3 rounded bg-surface border border-border-strong">
-                    <div className="text-muted text-[11px]">{t("dash.memory")}</div>
+                    <div className="text-muted text-[11px]">
+                      {t("dash.memory")}
+                    </div>
                     <div className="text-foreground mt-1">
                       {selectedContainer.memUsage || "0 MB"}
                     </div>
                   </div>
                   <div className="p-3 rounded bg-surface border border-border-strong">
-                    <div className="text-muted text-[11px]">{t("containers.ports")}</div>
+                    <div className="text-muted text-[11px]">
+                      {t("containers.ports")}
+                    </div>
                     <div className="text-foreground mt-1 truncate">
                       {selectedContainer.ports || "-"}
                     </div>
@@ -796,8 +748,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                 </div>
               ) : (
                 <pre className="text-[11px] font-mono-code text-[#e6edf3] whitespace-pre-wrap">
-                  {inspectText ||
-                    t("vault.loading")}
+                  {inspectText || t("vault.loading")}
                 </pre>
               )}
             </div>
@@ -821,16 +772,18 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                 if (!pullImageName.trim()) return;
                 setPulling(true);
                 try {
-                  const result = await client.pullImage(
+                  const result = await actions.pullImage.mutateAsync([
                     server.id,
                     pullImageName.trim(),
-                  );
+                  ]);
                   if (result.exitCode !== 0)
                     throw new Error(
-                      result.stderr || result.stdout || t("containers.pullFailed"),
+                      result.stderr ||
+                        result.stdout ||
+                        t("containers.pullFailed"),
                     );
                   setPullImageName("");
-                  await loadOverview();
+
                   pushToast("success", t("containers.pulled"));
                 } catch (err) {
                   pushToast("error", extractErrorMessage(err, t));
@@ -849,12 +802,20 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border text-[11px] text-muted">
-                  <th className="py-2.5 pl-4 font-medium">{t("containers.repository")}</th>
+                  <th className="py-2.5 pl-4 font-medium">
+                    {t("containers.repository")}
+                  </th>
                   <th className="py-2.5 font-medium">{t("containers.tag")}</th>
-                  <th className="py-2.5 font-medium">{t("containers.imageId")}</th>
+                  <th className="py-2.5 font-medium">
+                    {t("containers.imageId")}
+                  </th>
                   <th className="py-2.5 font-medium">{t("sftp.size")}</th>
-                  <th className="py-2.5 font-medium">{t("containers.created")}</th>
-                  <th className="py-2.5 pr-4 font-medium text-right">{t("containers.action")}</th>
+                  <th className="py-2.5 font-medium">
+                    {t("containers.created")}
+                  </th>
+                  <th className="py-2.5 pr-4 font-medium text-right">
+                    {t("containers.action")}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-xs font-mono-code">
@@ -871,15 +832,22 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                       <button
                         onClick={async () => {
                           const ok = await useAppStore.getState().askConfirm({
-                            title: t("containers.imageConfirm", { name: `${img.repository}:${img.tag}` }),
+                            title: t("containers.imageConfirm", {
+                              name: `${img.repository}:${img.tag}`,
+                            }),
                             confirmLabel: t("common.delete"),
                             danger: true,
                           });
                           if (!ok) return;
-                          await client.removeImage(server.id, img.id);
-                          await loadOverview();
+                          await actions.removeImage.mutateAsync([
+                            server.id,
+                            img.id,
+                          ]);
                         }}
-                        className="p-1 text-muted hover:text-danger cursor-pointer"
+                        type="button"
+                        title={`${t("common.delete")} ${img.repository}:${img.tag}`}
+                        aria-label={`${t("common.delete")} ${img.repository}:${img.tag}`}
+                        className="inline-flex size-7 items-center justify-center rounded np-btn text-muted hover:text-danger cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -900,7 +868,9 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
               <tr className="border-b border-border text-[11px] text-muted">
                 <th className="py-2.5 pl-4 font-medium">{t("sftp.name")}</th>
                 <th className="py-2.5 font-medium">{t("containers.driver")}</th>
-                <th className="py-2.5 pr-4 font-medium">{t("containers.mountpoint")}</th>
+                <th className="py-2.5 pr-4 font-medium">
+                  {t("containers.mountpoint")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-xs font-mono-code">
@@ -944,19 +914,21 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
 
       {/* Compose Stacks Tab */}
       {tab === "compose" && composeUnavailable && (
-        <p className="text-xs text-muted">
-          {t("containers.noProvider")}
-        </p>
+        <p className="text-xs text-muted">{t("containers.noProvider")}</p>
       )}
       {tab === "compose" && !composeUnavailable && (
         <div className="flex-1 min-h-0 bg-surface border border-border-strong rounded-lg overflow-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-border text-[11px] text-muted">
-                <th className="py-2.5 pl-4 font-medium">{t("containers.stack")}</th>
+                <th className="py-2.5 pl-4 font-medium">
+                  {t("containers.stack")}
+                </th>
                 <th className="py-2.5 font-medium">{t("fw.status")}</th>
                 <th className="py-2.5 font-medium">{t("containers.config")}</th>
-                <th className="py-2.5 pr-4 font-medium text-right">{t("containers.actions")}</th>
+                <th className="py-2.5 pr-4 font-medium text-right">
+                  {t("containers.actions")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-xs">
@@ -970,36 +942,43 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                     {st.configFiles}
                   </td>
                   <td className="py-2.5 pr-4 text-right space-x-1">
-                    {(["up", "restart", "down"] as const).map((act) => (
+                    {([["up", Play], ["restart", RotateCcw], ["down", Square]] as const).map(([act, Icon]) => (
                       <button
                         key={act}
+                        type="button"
+                        title={`${t(`containers.action.${act}`)} ${st.name}`}
+                        aria-label={`${t(`containers.action.${act}`)} ${st.name}`}
                         disabled={isPodman && !st.configFiles.startsWith("/")}
                         onClick={async () => {
                           try {
-                            const result = await client.composeAction(
-                              server.id,
-                              st.name,
-                              st.configFiles,
-                              act,
-                            );
+                            const result =
+                              await actions.composeAction.mutateAsync([
+                                server.id,
+                                st.name,
+                                st.configFiles,
+                                act,
+                              ]);
                             if (result.exitCode !== 0)
                               throw new Error(
                                 result.stderr ||
                                   result.stdout ||
                                   t("containers.composeFailed"),
                               );
-                            await loadOverview();
+
                             pushToast(
                               "success",
-                              t("containers.composeDone", { name: st.name, action: t(`containers.action.${act}`) }),
+                              t("containers.composeDone", {
+                                name: st.name,
+                                action: t(`containers.action.${act}`),
+                              }),
                             );
                           } catch (err) {
                             pushToast("error", extractErrorMessage(err, t));
                           }
                         }}
-                        className="px-2 py-1 rounded text-[11px] np-btn capitalize cursor-pointer"
+                        className="inline-flex size-7 items-center justify-center rounded np-btn cursor-pointer disabled:opacity-50"
                       >
-                        {t(`containers.action.${act}`)}
+                        <Icon className="size-3.5" />
                       </button>
                     ))}
                   </td>

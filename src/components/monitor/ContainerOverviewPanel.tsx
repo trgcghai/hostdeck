@@ -1,63 +1,53 @@
-import { useEffect, useState } from "react";
-import { Play, RotateCcw } from "lucide-react";
-import { api } from "../../lib/api";
+import { useEffect } from "react";
+import { ArrowUpRight, Play, RefreshCw, RotateCcw, Square, Trash2 } from "lucide-react";
+import { useContainerOverview } from "../../hooks/useContainerQueries";
 import { extractErrorMessage } from "../../lib/format";
 import { useT } from "../../lib/i18n";
-import type { DockerOverview } from "../../lib/types";
+import type { ContainerEngine } from "../../lib/containerService";
 import { useAppStore } from "../../stores/appStore";
 import { StatusBadge } from "../ui/Primitives";
 
-const clients = {
-  docker: { overview: api.dockerOverview, action: api.dockerContainerAction },
-  podman: { overview: api.podmanOverview, action: api.podmanContainerAction },
-};
+const actionIcons = { start: Play, restart: RotateCcw, stop: Square, remove: Trash2 };
+type ContainerAction = keyof typeof actionIcons;
 
 interface Props {
-  engine: keyof typeof clients;
+  engine: ContainerEngine;
   serverId: string;
 }
 
 export function ContainerOverviewPanel({ engine, serverId }: Props) {
   const { t } = useT();
-  const client = clients[engine];
+  // MonitorView mounts these panels only for a connected server.
+  const { query, actions } = useContainerOverview(serverId, engine, true);
+  const overview = query.data;
   const setCount = useAppStore((state) => engine === "docker" ? state.setDockerCount : state.setPodmanCount);
   const setActiveSection = useAppStore((state) => state.setActiveSection);
   const pushToast = useAppStore((state) => state.pushToast);
-  const [overview, setOverview] = useState<DockerOverview | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [busyContainer, setBusyContainer] = useState<string | null>(null);
-
   useEffect(() => {
-    let active = true;
-    client.overview(serverId).then((result) => {
-      if (!active) return;
-      setOverview(result);
-      setCount(serverId, result.containers.length);
-    }).catch(() => {
-      if (active) setLoadFailed(true);
-    });
-    return () => { active = false; };
-  }, [client, serverId, setCount]);
+    if (overview) setCount(serverId, overview.containers.length);
+  }, [overview, serverId, setCount]);
 
-  async function handleAction(id: string, action: "restart" | "start") {
-    setBusyContainer(id);
+  async function handleAction(id: string, name: string, action: ContainerAction) {
+    if (action === "remove") {
+      const confirmed = await useAppStore.getState().askConfirm({
+        title: t("containers.removeConfirm", { name }),
+        confirmLabel: t("common.delete"),
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
     try {
-      await client.action(serverId, id, action);
-      const result = await client.overview(serverId);
-      setOverview(result);
-      setCount(serverId, result.containers.length);
+      await actions.containerAction.mutateAsync([serverId, id, action]);
       pushToast("success", t("monitor.containerActionCompleted", { action: t(`containers.action.${action}`) }));
     } catch (err) {
       pushToast("error", extractErrorMessage(err, t));
-    } finally {
-      setBusyContainer(null);
     }
   }
 
   const totalContainers = overview?.containers.length ?? 0;
   const runningContainers = overview?.containers.filter((c) => c.state === "running").length ?? 0;
   let emptyMessage = t("monitor.loadingContainers");
-  if (loadFailed) emptyMessage = t("monitor.containerLoadFailed", { engine: t(`sec.${engine}`) });
+  if (query.isError) emptyMessage = t("monitor.containerLoadFailed", { engine: t(`sec.${engine}`) });
   if (overview) {
     emptyMessage = engine === "podman" && !overview.installed
       ? t("containers.unavailable")
@@ -68,15 +58,30 @@ export function ContainerOverviewPanel({ engine, serverId }: Props) {
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
         <h2 className="text-sm font-semibold text-foreground">
-          {t(`sec.${engine}`)} ({runningContainers}/{totalContainers} {t("dash.running")})
+          {t(`sec.${engine}`)}
+          {totalContainers > 0 && ` (${runningContainers}/${totalContainers} ${t("dash.running")})`}
         </h2>
-        <button
-          type="button"
-          onClick={() => setActiveSection(engine)}
-          className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-item-hover"
-        >
-          {t("dash.manage")}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            title={t("common.refresh")}
+            aria-label={`${t("common.refresh")} ${t(`sec.${engine}`)}`}
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-item-hover disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`} />
+          </button>
+          <button
+            type="button"
+            title={`${t("dash.manage")} ${t(`sec.${engine}`)}`}
+            aria-label={`${t("dash.manage")} ${t(`sec.${engine}`)}`}
+            onClick={() => setActiveSection(engine)}
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-primary hover:bg-item-hover"
+          >
+            <ArrowUpRight className="size-4" />
+          </button>
+        </div>
       </div>
 
       {overview && overview.containers.length > 0 ? (
@@ -94,6 +99,7 @@ export function ContainerOverviewPanel({ engine, serverId }: Props) {
             <tbody className="divide-y divide-border">
               {overview.containers.slice(0, 6).map((c) => {
                 const isRunning = c.state === "running";
+                const rowActions: ContainerAction[] = isRunning ? ["restart", "stop", "remove"] : ["start", "remove"];
 
                 return (
                   <tr key={c.id} className="transition-colors hover:bg-surface-hover">
@@ -112,24 +118,25 @@ export function ContainerOverviewPanel({ engine, serverId }: Props) {
                       </StatusBadge>
                     </td>
                     <td className="px-5 py-3 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        disabled={busyContainer !== null}
-                        onClick={() =>
-                          void handleAction(
-                            c.id,
-                            isRunning ? "restart" : "start"
-                          )
-                        }
-                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary-hover disabled:opacity-50"
-                      >
-                        {isRunning ? (
-                          <RotateCcw className="size-3.5 text-muted" />
-                        ) : (
-                          <Play className="size-3.5 text-success" />
-                        )}
-                        <span>{isRunning ? t("dash.restart") : t("dash.start")}</span>
-                      </button>
+                      <div className="inline-flex gap-1">
+                        {rowActions.map((action) => {
+                          const Icon = actionIcons[action];
+                          const label = `${t(`containers.action.${action}`)} ${c.name}`;
+                          return (
+                            <button
+                              key={action}
+                              type="button"
+                              title={label}
+                              aria-label={label}
+                              disabled={actions.containerAction.isPending}
+                              onClick={() => void handleAction(c.id, c.name, action)}
+                              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg bg-secondary hover:bg-secondary-hover disabled:opacity-50"
+                            >
+                              <Icon className={`size-3.5 ${action === "remove" || action === "stop" ? "text-danger" : action === "start" ? "text-success" : ""}`} />
+                            </button>
+                          );
+                        })}
+                      </div>
                     </td>
                   </tr>
                 );

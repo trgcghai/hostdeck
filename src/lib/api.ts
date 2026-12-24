@@ -277,6 +277,8 @@ export const api = {
     invoke<string>("maint_create_swap", { serverId, sizeGb }),
 
   // Phase 3: Docker & Compose
+  containerInspect: (serverId: string, engine: "docker" | "podman", containerId: string, environment: boolean) =>
+    invoke<string>("container_inspect", { serverId, engine, containerId, environment }),
   dockerOverview: (serverId: string) =>
     invoke<DockerOverview>("docker_overview", { serverId }),
   dockerContainerAction: (

@@ -180,6 +180,7 @@ const DICT: Record<string, { vi: string; en: string }> = {
   "containers.pulled": { vi: "Đã tải image.", en: "Image pulled." },
   "containers.pulling": { vi: "Đang tải image...", en: "Pulling..." },
   "containers.pull": { vi: "Tải image", en: "Pull Image" },
+  "containers.lastUpdated": { vi: "Cập nhật lần cuối", en: "Last updated" },
   "containers.noLogs": { vi: "(không có log)", en: "(no log output)" },
   "containers.noEnv": { vi: "(không có biến môi trường)", en: "(no environment variables)" },
   "containers.executing": { vi: "Đang chạy lệnh...", en: "Running..." },
