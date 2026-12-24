@@ -1,6 +1,18 @@
 export type Lang = "vi" | "en";
 
 const DICT: Record<string, { vi: string; en: string }> = {
+  "updates.title": { vi: "Cập nhật ứng dụng", en: "App updates" },
+  "updates.installed": { vi: "Phiên bản đã cài: {version}", en: "Installed version: {version}" },
+  "updates.available": { vi: "Có phiên bản mới: {version}", en: "Available version: {version}" },
+  "updates.badge": { vi: "Có bản cập nhật", en: "Update available" },
+  "updates.check": { vi: "Kiểm tra ngay", en: "Check now" },
+  "updates.checking": { vi: "Đang kiểm tra…", en: "Checking…" },
+  "updates.failed": { vi: "Chưa thể kiểm tra. Hãy thử lại sau.", en: "Couldn’t check for updates. Try again later." },
+  "updates.current": { vi: "Bạn đang dùng phiên bản mới nhất.", en: "You’re up to date." },
+  "updates.view": { vi: "Xem bản phát hành", en: "View release" },
+  "updates.skip": { vi: "Bỏ qua phiên bản này", en: "Skip this version" },
+  "updates.skipped": { vi: "Đã bỏ qua phiên bản này", en: "Version skipped" },
+  "updates.openFailed": { vi: "Không thể mở trang phát hành.", en: "Couldn’t open the release page." },
   // App & Topbar
   "app.title": { vi: "Hostdeck", en: "Hostdeck" },
   "app.subtitle": { vi: "VPS Linux", en: "Linux VPS" },
@@ -293,6 +305,7 @@ const DICT: Record<string, { vi: string; en: string }> = {
   "about.documentationMcpSetupGuide": { vi: "Tài liệu & Hướng dẫn cấu hình MCP", en: "Documentation & MCP Setup Guide" },
   "about.localDesktopLinuxVpsManagerForWindows": { vi: "Ứng dụng quản lý VPS Linux cục bộ trên Windows.", en: "Local desktop Linux VPS manager for Windows." },
   "about.copyVersion": { vi: "Chép phiên bản", en: "Copy version" },
+  "about.portfolio": { vi: "Trang cá nhân", en: "Portfolio" },
   "about.author": { vi: "Tác giả", en: "Author" },
   "about.copy": { vi: "Sao chép", en: "Copy" },
   "about.open": { vi: "Mở", en: "Open" },

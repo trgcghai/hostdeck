@@ -1,3 +1,4 @@
+import { UpdatesPanel } from "./UpdatesPanel";
 import { translate } from "../../lib/translations";
 import React, { useCallback, useEffect, useState } from "react";
 import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
@@ -206,6 +207,7 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="h-full overflow-y-auto p-4 lg:p-5 space-y-4">
+      <UpdatesPanel />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {/* General Preferences */}
         <form

@@ -64,7 +64,10 @@ const EXTRA_TOOLS: NavItem[] = [
   { id: "audit", key: "sec.audit", icon: ScrollText },
 ];
 
+import { useUpdateStore } from "../../stores/updateStore";
+
 export const Sidebar: React.FC = () => {
+  const updateAvailable = useUpdateStore((s) => Boolean(s.available && s.available !== s.skipped));
   const {
     activeSection,
     setActiveSection,
@@ -372,6 +375,7 @@ export const Sidebar: React.FC = () => {
           >
             <Settings className="size-3.5 shrink-0" />
             <span className="truncate">{t("topbar.settings")}</span>
+            {updateAvailable && <span role="img" aria-label={t("updates.badge")} title={t("updates.badge")} className="size-2 rounded-full bg-primary" />}
           </button>
 
           <button
