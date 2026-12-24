@@ -38,7 +38,10 @@ import { AuditLogsView } from "./components/audit/AuditLogsView";
 import { SettingsView } from "./components/settings/SettingsView";
 import { AboutView } from "./components/about/AboutView";
 
+import { useAppUpdate } from "./hooks/useAppUpdate";
+
 export const App: React.FC = () => {
+  useAppUpdate();
   const {
     vault,
     vaultLoading,
