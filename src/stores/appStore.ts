@@ -173,6 +173,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   toasts: [],
   hostKeyPrompt: null,
   appSettings: {
+    autoConnectOnUnlock: false,
     autoLockMins: 15,
     defaultMonitorIntervalSecs: 3,
     terminalFontSize: 13,

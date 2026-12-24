@@ -834,6 +834,7 @@ export interface AgentStatus {
 // --- Phase 5: Settings, Storage Maintenance & Encrypted Vault Portability ---
 
 export interface AppSettings {
+  autoConnectOnUnlock: boolean;
   autoLockMins: number;
   defaultMonitorIntervalSecs: number;
   terminalFontSize: number;
