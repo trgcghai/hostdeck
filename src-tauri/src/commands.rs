@@ -1175,6 +1175,18 @@ pub async fn maint_create_swap(
 // ============================================================================
 
 #[tauri::command]
+pub async fn container_inspect(
+    state: State<'_, AppState>,
+    server_id: String,
+    engine: String,
+    container_id: String,
+    environment: bool,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    docker::inspect(&state.ssh_pool, &server_id, &engine, &container_id, environment).await
+}
+
+#[tauri::command]
 pub async fn docker_overview(
     state: State<'_, AppState>,
     server_id: String,

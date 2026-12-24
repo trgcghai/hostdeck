@@ -1,3 +1,4 @@
+import { queryClient } from "../lib/queryClient";
 import { translate } from "../lib/translations";
 import { create } from "zustand";
 import { api } from "../lib/api";
@@ -352,6 +353,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   lockVault: async () => {
     const vault = await api.vaultLock();
+    queryClient.clear();
     set({
       vault,
       terminalTabs: [],
@@ -388,6 +390,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   refreshServers: async () => {
     const servers = await api.listServers();
+    for (const previous of get().servers) {
+      const current = servers.find((server) => server.id === previous.id);
+      if (!current || previous.connected !== current.connected) {
+        queryClient.removeQueries({ queryKey: ["containers", previous.id] });
+      }
+    }
     set((s) => {
       const stillValid = servers.some((srv) => srv.id === s.selectedServerId);
       return {

@@ -185,6 +185,7 @@ pub fn run() {
             commands::maint_set_timezone,
             commands::maint_create_swap,
             // Phase 3
+            commands::container_inspect,
             commands::docker_overview,
             commands::docker_container_action,
             commands::docker_container_logs,

@@ -149,6 +149,30 @@ pub async fn container_action(
     Ok(format!("Container '{safe_id}': {action} succeeded."))
 }
 
+pub async fn inspect(
+    pool: &SshPool,
+    server_id: &str,
+    engine: &str,
+    container_id: &str,
+    environment: bool,
+) -> AppResult<String> {
+    if !matches!(engine, "docker" | "podman") {
+        return Err(AppError::InvalidInput("Unknown container engine".into()));
+    }
+    let id = validate_docker_identifier(container_id)?;
+    let options = if environment {
+        "--format '{{range .Config.Env}}{{println .}}{{end}}'"
+    } else {
+        ""
+    };
+    let command = format!("{engine} inspect {options} -- {}", shell_quote(id));
+    let output = pool.exec_command(server_id, &command, 20).await?;
+    if output.exit_code != 0 {
+        return Err(AppError::Ssh(output.stderr));
+    }
+    Ok(output.stdout)
+}
+
 pub async fn container_logs(
     pool: &SshPool,
     server_id: &str,
