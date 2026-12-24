@@ -498,7 +498,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                       onClick={() => setSelectedId(c.id)}
                       className={`cursor-pointer transition ${
                         selected
-                          ? "bg-secondary border-l-2 border-l-blue-500"
+                          ? "bg-primary-light"
                           : "hover:bg-surface-hover"
                       }`}
                     >
@@ -539,56 +539,29 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-1">
-                          {running ? (
-                            <button
-                              onClick={() =>
-                                void handleContainerAction(c, "stop")
-                              }
-                              disabled={busy}
-                              className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Square className="w-2.5 h-2.5 text-danger fill-red-400" />
-                              {t("dash.stop")}
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() =>
-                                void handleContainerAction(c, "start")
-                              }
-                              disabled={busy}
-                              className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Play className="w-2.5 h-2.5 text-success fill-emerald-400" />
-                              {t("dash.start")}
-                            </button>
-                          )}
-                          <button
-                            onClick={() =>
-                              void handleContainerAction(c, "restart")
-                            }
-                            disabled={busy}
-                            className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <RotateCcw className="w-2.5 h-2.5" />
-                            {t("dash.restart")}
-                          </button>
-                          <button
-                            onClick={() => void handleOpenContainerShell(c)}
-                            className="px-2 py-1 rounded text-[11px] np-btn inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Terminal className="w-2.5 h-2.5" />
-                            {t("sec.terminal")}
-                          </button>
-                          <button
-                            onClick={() =>
-                              void handleContainerAction(c, "remove")
-                            }
-                            disabled={busy}
-                            className="p-1.5 rounded text-muted hover:text-danger hover:bg-secondary cursor-pointer"
-                            title={t("containers.remove")}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {([
+                            [running ? "stop" : "start", running ? Square : Play],
+                            ["restart", RotateCcw],
+                            ["terminal", Terminal],
+                            ["remove", Trash2],
+                          ] as const).map(([action, Icon]) => {
+                            const label = `${action === "terminal" ? t("sec.terminal") : t(`containers.action.${action}`)} ${c.name}`;
+                            return (
+                              <button
+                                key={action}
+                                type="button"
+                                title={label}
+                                aria-label={label}
+                                disabled={busy && action !== "terminal"}
+                                onClick={() => action === "terminal"
+                                  ? void handleOpenContainerShell(c)
+                                  : void handleContainerAction(c, action)}
+                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded np-btn disabled:opacity-50"
+                              >
+                                <Icon className={`size-3.5 ${action === "remove" || action === "stop" ? "text-danger" : action === "start" ? "text-success" : ""}`} />
+                              </button>
+                            );
+                          })}
                         </div>
                       </td>
                     </tr>
@@ -871,7 +844,10 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                             img.id,
                           ]);
                         }}
-                        className="p-1 text-muted hover:text-danger cursor-pointer"
+                        type="button"
+                        title={`${t("common.delete")} ${img.repository}:${img.tag}`}
+                        aria-label={`${t("common.delete")} ${img.repository}:${img.tag}`}
+                        className="inline-flex size-7 items-center justify-center rounded np-btn text-muted hover:text-danger cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -966,9 +942,12 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                     {st.configFiles}
                   </td>
                   <td className="py-2.5 pr-4 text-right space-x-1">
-                    {(["up", "restart", "down"] as const).map((act) => (
+                    {([["up", Play], ["restart", RotateCcw], ["down", Square]] as const).map(([act, Icon]) => (
                       <button
                         key={act}
+                        type="button"
+                        title={`${t(`containers.action.${act}`)} ${st.name}`}
+                        aria-label={`${t(`containers.action.${act}`)} ${st.name}`}
                         disabled={isPodman && !st.configFiles.startsWith("/")}
                         onClick={async () => {
                           try {
@@ -997,9 +976,9 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
                             pushToast("error", extractErrorMessage(err, t));
                           }
                         }}
-                        className="px-2 py-1 rounded text-[11px] np-btn capitalize cursor-pointer"
+                        className="inline-flex size-7 items-center justify-center rounded np-btn cursor-pointer disabled:opacity-50"
                       >
-                        {t(`containers.action.${act}`)}
+                        <Icon className="size-3.5" />
                       </button>
                     ))}
                   </td>
