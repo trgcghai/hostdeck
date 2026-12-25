@@ -31,6 +31,8 @@ Place Rust unit tests alongside their modules. Use `#[test]` for synchronous cas
 
 Use short imperative commit subjects, such as `Add bulk workspace tab actions`. Keep unrelated edits in separate commits. In a PR, describe the user-visible change and how you verified it. Link relevant issues and include a screenshot when it helps reviewers assess a UI change. The Trivy workflow fails on High or Critical dependency findings, including those without a patch.
 
+Do not commit on main, always checkout to other branch when commit except user requires.
+
 ## Releases
 
 Whenever required to release a new version, use `git tag` to tag the version, also ensure to update the version in the package.json, cargo.toml, tauri.conf.json in the tagged commit. So that CI wont failed itself

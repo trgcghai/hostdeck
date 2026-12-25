@@ -107,6 +107,7 @@ pub async fn vault_setup(
 
 #[tauri::command]
 pub async fn vault_unlock(
+    app: AppHandle,
     state: State<'_, AppState>,
     master_password: String,
 ) -> AppResult<VaultStatus> {
@@ -115,9 +116,25 @@ pub async fn vault_unlock(
     };
     let key = derive_master_key(&master_password, &salt)?;
     verify_key(&key, &v_ct, &v_nonce)?;
+    let mut task = state.auto_connect_task.lock().await;
+    let newly_unlocked = !state.vault.is_unlocked();
     state.vault.set_key(key)?;
     if let Ok(k) = state.vault.get_key() {
         hydrate_and_autostart_mcp(&state, &k).await;
+        if let Some(settings) = state.db.get_app_settings().ok()
+            .filter(|settings| newly_unlocked && settings.auto_connect_on_unlock)
+        {
+            let pool = state.ssh_pool.clone();
+            let db = state.db.clone();
+            *task = Some(tokio::spawn(async move {
+                let Ok(servers) = db.list_servers(&Default::default()) else { return };
+                let ids = servers.into_iter().map(|server| server.id);
+                let timeout = std::time::Duration::from_secs(settings.default_ssh_timeout_secs.into());
+                pool.auto_connect_servers(&db, &k, ids, timeout, |_| {
+                    let _ = app.emit("servers:changed", ());
+                }).await;
+            }));
+        }
     }
     state
         .db
@@ -130,6 +147,11 @@ pub async fn vault_unlock(
 
 #[tauri::command]
 pub async fn vault_lock(state: State<'_, AppState>) -> AppResult<VaultStatus> {
+    let mut task = state.auto_connect_task.lock().await;
+    if let Some(handle) = task.take() {
+        handle.abort();
+        let _ = handle.await;
+    }
     state.tunnels.stop_all();
     state.terminals.close_all().await;
     state.ssh_pool.disconnect_all().await;

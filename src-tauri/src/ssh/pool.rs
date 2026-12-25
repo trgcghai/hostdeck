@@ -82,7 +82,36 @@ pub struct SshPool {
     conns: Mutex<HashMap<String, ActiveConnection>>,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum ConnectionMode {
+    Test,
+    Manual,
+    Automatic,
+}
+
 impl SshPool {
+    pub async fn auto_connect_servers(
+        &self,
+        db: &Database,
+        master_key: &[u8; 32],
+        server_ids: impl IntoIterator<Item = String>,
+        timeout: Duration,
+        on_connected: impl Fn(&str),
+    ) {
+        for id in server_ids {
+            if self.conns.lock().await.contains_key(&id) {
+                continue;
+            }
+            let attempt = self.connect(db, master_key, &id, false, ConnectionMode::Automatic);
+            if let Ok(Ok(result)) = tokio::time::timeout(timeout, attempt).await {
+                if result.ok {
+                    db.log_audit(Some(&id), "ssh.connect", &id, "ok", "Connected after vault unlock");
+                    on_connected(&id);
+                }
+            }
+        }
+    }
+
     pub async fn connected_summary(&self) -> HashMap<String, Option<u64>> {
         let guard = self.conns.lock().await;
         guard
@@ -140,11 +169,23 @@ impl SshPool {
         trust_host_key: bool,
         keep_in_pool: bool,
     ) -> AppResult<ConnectionTestResult> {
+        let mode = if keep_in_pool { ConnectionMode::Manual } else { ConnectionMode::Test };
+        self.connect(db, master_key, server_id, trust_host_key, mode).await
+    }
+
+    async fn connect(
+        &self,
+        db: &Database,
+        master_key: &[u8; 32],
+        server_id: &str,
+        trust_host_key: bool,
+        mode: ConnectionMode,
+    ) -> AppResult<ConnectionTestResult> {
         let secrets = db.get_server_secrets(server_id)?;
         let start = Instant::now();
 
         let (mut handle, presented_fp) = match self
-            .establish_session(db, master_key, &secrets, trust_host_key, 0)
+            .establish_session(db, master_key, &secrets, trust_host_key, mode != ConnectionMode::Automatic, 0)
             .await
         {
             Ok(ok) => ok,
@@ -199,18 +240,16 @@ impl SshPool {
             },
         );
 
-        if keep_in_pool {
-            // Close any previous handle for this server
-            self.disconnect(server_id).await;
+        if mode != ConnectionMode::Test {
+            if mode == ConnectionMode::Manual {
+                self.disconnect(server_id).await;
+            }
             let mut guard = self.conns.lock().await;
-            guard.insert(
-                server_id.to_string(),
-                ActiveConnection {
-                    handle: Arc::new(Mutex::new(handle)),
-                    latency_ms,
-                    fingerprint: presented_fp.clone(),
-                },
-            );
+            guard.entry(server_id.to_string()).or_insert_with(|| ActiveConnection {
+                handle: Arc::new(Mutex::new(handle)),
+                latency_ms,
+                fingerprint: presented_fp.clone(),
+            });
         } else {
             let _ = handle
                 .disconnect(Disconnect::ByApplication, "Test complete", "en")
@@ -234,6 +273,7 @@ impl SshPool {
         master_key: &'a [u8; 32],
         secrets: &'a StoredServerSecrets,
         trust_host_key: bool,
+        trust_jump_hosts: bool,
         depth: u8,
     ) -> std::pin::Pin<
         Box<
@@ -271,7 +311,7 @@ impl SshPool {
                         .get_server_secrets(jump_id)
                         .map_err(EstablishError::Other)?;
                     let (jump_handle, _) = self
-                        .establish_session(db, master_key, &jump_secrets, true, depth + 1)
+                        .establish_session(db, master_key, &jump_secrets, trust_jump_hosts, trust_jump_hosts, depth + 1)
                         .await?;
                     let channel = jump_handle
                         .channel_open_direct_tcpip(

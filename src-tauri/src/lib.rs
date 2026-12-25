@@ -26,6 +26,7 @@ pub struct AppState {
     pub db: Arc<Database>,
     pub vault: Arc<VaultState>,
     pub ssh_pool: Arc<SshPool>,
+    pub auto_connect_task: tokio::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
     pub terminals: TerminalManager,
     pub tunnels: Arc<TunnelManager>,
     pub monitor: Arc<MonitorCache>,
@@ -51,6 +52,7 @@ pub fn run() {
                 db: Arc::new(db),
                 vault: Arc::new(VaultState::default()),
                 ssh_pool: Arc::new(SshPool::default()),
+                auto_connect_task: Default::default(),
                 terminals: TerminalManager::default(),
                 tunnels: Arc::new(TunnelManager::default()),
                 monitor: Arc::new(MonitorCache::default()),
@@ -347,6 +349,15 @@ mod integration_tests {
         assert_eq!(first.host_key_status, "unknown");
         assert!(first.fingerprint.starts_with("SHA256:"));
 
+        pool.auto_connect_servers(
+            &db,
+            &master_key,
+            [server_id.clone()],
+            std::time::Duration::from_secs(10),
+            |_| panic!("An unknown host key must not be trusted automatically"),
+        ).await;
+        assert!(pool.connected_summary().await.is_empty());
+
         // 4. Trust host key & connect
         let second = pool
             .connect_or_test(&db, &master_key, &server_id, true, true)
@@ -355,6 +366,18 @@ mod integration_tests {
         assert!(second.ok);
         assert_eq!(second.host_key_status, "trusted");
         assert!(second.os_info.contains("Ubuntu"));
+
+        // A failed entry must not prevent a later trusted server from connecting.
+        pool.disconnect(&server_id).await;
+        let notified = std::sync::Mutex::new(Vec::new());
+        pool.auto_connect_servers(
+            &db,
+            &master_key,
+            vec!["missing-server".into(), server_id.clone(), server_id.clone()],
+            std::time::Duration::from_secs(10),
+            |id| notified.lock().unwrap().push(id.to_string()),
+        ).await;
+        assert_eq!(notified.into_inner().unwrap(), vec![server_id.clone()]);
 
         // 5. Collect live metrics via batched SSH command
         let monitor = MonitorCache::default();
@@ -731,6 +754,7 @@ mod integration_tests {
         assert!(!agent_removed.installed);
 
         // 13. Phase 5 E2E: App Settings, Storage Stats, Encrypted .npvault Export/Import & Master Password Rotation
+        assert!(!db.get_app_settings().unwrap().auto_connect_on_unlock);
         let saved_prefs = db
             .save_app_settings(&modules::vault_ops::AppSettings {
                 auto_lock_mins: 30,
@@ -739,8 +763,10 @@ mod integration_tests {
                 default_ssh_timeout_secs: 20,
                 confirm_dangerous_commands: true,
                 minimize_to_tray: false,
+                auto_connect_on_unlock: true,
             })
             .expect("save app settings");
+        assert!(db.get_app_settings().unwrap().auto_connect_on_unlock);
         assert_eq!(saved_prefs.auto_lock_mins, 30);
         assert_eq!(db.get_app_settings().unwrap().terminal_font_size, 14);
 
