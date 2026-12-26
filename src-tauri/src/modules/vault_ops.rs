@@ -28,6 +28,8 @@ pub struct AppSettings {
     pub minimize_to_tray: bool,
     #[serde(default)]
     pub auto_connect_on_unlock: bool,
+    #[serde(default)]
+    pub run_snippets_directly: bool,
 }
 
 impl Default for AppSettings {
@@ -40,6 +42,7 @@ impl Default for AppSettings {
             confirm_dangerous_commands: true,
             minimize_to_tray: false,
             auto_connect_on_unlock: false,
+            run_snippets_directly: false,
         }
     }
 }

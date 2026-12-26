@@ -835,6 +835,7 @@ export interface AgentStatus {
 
 export interface AppSettings {
   autoConnectOnUnlock: boolean;
+  runSnippetsDirectly: boolean;
   autoLockMins: number;
   defaultMonitorIntervalSecs: number;
   terminalFontSize: number;

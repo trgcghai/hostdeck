@@ -754,6 +754,7 @@ mod integration_tests {
         assert!(!agent_removed.installed);
 
         // 13. Phase 5 E2E: App Settings, Storage Stats, Encrypted .npvault Export/Import & Master Password Rotation
+        assert!(!db.get_app_settings().unwrap().run_snippets_directly);
         assert!(!db.get_app_settings().unwrap().auto_connect_on_unlock);
         let saved_prefs = db
             .save_app_settings(&modules::vault_ops::AppSettings {
@@ -764,8 +765,10 @@ mod integration_tests {
                 confirm_dangerous_commands: true,
                 minimize_to_tray: false,
                 auto_connect_on_unlock: true,
+                run_snippets_directly: true,
             })
             .expect("save app settings");
+        assert!(db.get_app_settings().unwrap().run_snippets_directly);
         assert!(db.get_app_settings().unwrap().auto_connect_on_unlock);
         assert_eq!(saved_prefs.auto_lock_mins, 30);
         assert_eq!(db.get_app_settings().unwrap().terminal_font_size, 14);
