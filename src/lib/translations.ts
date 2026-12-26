@@ -173,6 +173,8 @@ const DICT: Record<string, { vi: string; en: string }> = {
   "term.clear": { vi: "Xóa", en: "Clear" },
   "term.disconnect": { vi: "Đóng", en: "Close" },
   "term.newShell": { vi: "Shell mới", en: "New shell" },
+  "term.snippet.fastfetch": { vi: "Xem thông tin hệ thống bằng fastfetch", en: "Show system information with fastfetch" },
+  "term.snippet.neofetch": { vi: "Xem thông tin hệ thống bằng neofetch", en: "Show system information with neofetch" },
   "term.snippet.image prune": {
     vi: "Xóa image dangling",
     en: "Remove dangling images",

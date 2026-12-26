@@ -279,11 +279,28 @@ impl Database {
         let mut conn = self.conn.lock().map_err(|_| AppError::Db("DB lock poisoned".into()))?;
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let version: i64 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version >= 1 {
+        if version >= 2 {
             return Ok(());
         }
-        let count: i64 = tx.query_row("SELECT COUNT(*) FROM snippets", [], |r| r.get(0))?;
+        let insert = "INSERT INTO snippets (id, name, category, command, description, created_at)
+                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
         let now = Utc::now().timestamp();
+        if version == 0 {
+            Self::seed_initial_snippets(&tx, insert, now)?;
+        }
+        for command in ["fastfetch", "neofetch"] {
+            tx.execute(insert, params![
+                format!("builtin:{command}"), command, "Diagnostics", command,
+                format!("Show system information with {command}"), now,
+            ])?;
+        }
+        tx.pragma_update(None, "user_version", 2)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn seed_initial_snippets(tx: &rusqlite::Transaction<'_>, insert: &str, now: i64) -> AppResult<()> {
+        let count: i64 = tx.query_row("SELECT COUNT(*) FROM snippets", [], |r| r.get(0))?;
         let defaults = [
             (
                 "System Overview",
@@ -328,8 +345,6 @@ impl Database {
                 "Validate Nginx syntax before reloading gracefully",
             ),
         ];
-        let insert = "INSERT INTO snippets (id, name, category, command, description, created_at)
-                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
         if count == 0 {
             for (name, category, cmd, desc) in defaults {
                 tx.execute(insert, params![Uuid::new_v4().to_string(), name, category, cmd, desc, now])?;
@@ -364,8 +379,6 @@ impl Database {
                 tx.execute(insert, params![id, command, category, command, description, now])?;
             }
         }
-        tx.pragma_update(None, "user_version", 1)?;
-        tx.commit()?;
         Ok(())
     }
 
@@ -2560,13 +2573,16 @@ mod snippet_tests {
         }
         db.seed_default_snippets().unwrap();
         let rows = db.list_snippets().unwrap();
-        assert_eq!(rows.len(), 28);
+        assert_eq!(rows.len(), 30);
+        for command in ["fastfetch", "neofetch"] {
+            assert!(rows.iter().any(|s| s.command == command && s.category == "Diagnostics"));
+        }
         assert!(rows.iter().any(|s| s.id == "custom"));
         assert_eq!(rows.iter().filter(|s| s.category == "Docker").count(), 14);
         assert_eq!(rows.iter().filter(|s| s.category == "Podman").count(), 13);
         assert!(!rows.iter().any(|s| s.command.starts_with("podman builder") || s.command == "docker pod prune"));
         db.delete_snippet("builtin:podman pod prune").unwrap();
         db.seed_default_snippets().unwrap();
-        assert_eq!(db.list_snippets().unwrap().len(), 27);
+        assert_eq!(db.list_snippets().unwrap().len(), 29);
     }
 }
