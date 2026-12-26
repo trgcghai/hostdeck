@@ -174,6 +174,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   hostKeyPrompt: null,
   appSettings: {
     autoConnectOnUnlock: false,
+    runSnippetsDirectly: false,
     autoLockMins: 15,
     defaultMonitorIntervalSecs: 3,
     terminalFontSize: 13,

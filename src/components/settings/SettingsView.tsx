@@ -329,6 +329,15 @@ export const SettingsView: React.FC = () => {
             <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
               <input
                 type="checkbox"
+                checked={form.runSnippetsDirectly}
+                onChange={(e) => setForm({ ...form, runSnippetsDirectly: e.target.checked })}
+                className="rounded"
+              />
+              {t("settings.runSnippetsDirectly")}
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
                 checked={form.autoConnectOnUnlock}
                 onChange={(e) => setForm({ ...form, autoConnectOnUnlock: e.target.checked })}
                 className="rounded"

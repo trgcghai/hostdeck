@@ -8,7 +8,6 @@ import {
   Terminal as TerminalIcon,
   Plus,
   X,
-  Play,
   Trash2,
   Plug,
   Loader2,
@@ -67,6 +66,8 @@ export const TerminalView: React.FC<Props> = ({ visible }) => {
   const [opening, setOpening] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [splitMode, setSplitMode] = useState<SplitMode>("single");
+  const [draft, setDraft] = useState<{ sessionId: string; command: string } | null>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
   const [broadcastMode, setBroadcastMode] = useState(false);
   const broadcastRef = useRef(false);
   const tabsRef = useRef(terminalTabs);
@@ -297,12 +298,28 @@ export const TerminalView: React.FC<Props> = ({ visible }) => {
     instancesRef.current.get(activeTerminalId)?.term.clear();
   };
 
-  const handleRunSnippet = async (command: string) => {
+  const snippetGroups = new Map<string, typeof snippets>();
+  for (const snippet of snippets) {
+    const group = snippetGroups.get(snippet.category);
+    if (group) group.push(snippet);
+    else snippetGroups.set(snippet.category, [snippet]);
+  }
+
+  const handleRunSnippet = async (command: string, confirmed = false) => {
     if (!activeTerminalId) {
       pushToast("warning", "Open a terminal session first.");
       return;
     }
-    const payload = command.endsWith("\n") ? command : `${command}\n`;
+    const execute = confirmed || appSettings.runSnippetsDirectly;
+    const text = command.replace(/[\r\n]+$/, "");
+    // Embedded control characters can submit input before the final Enter.
+    if (!execute && /[\x00-\x1f\x7f]/.test(text)) {
+      setDraft({ sessionId: activeTerminalId, command: text });
+      requestAnimationFrame(() => draftRef.current?.focus());
+      return;
+    }
+    setDraft(null);
+    const payload = execute ? `${text}\n` : text;
     try {
       if (broadcastMode) {
         const openTabs = terminalTabs.filter((t) => !t.closed);
@@ -613,6 +630,27 @@ export const TerminalView: React.FC<Props> = ({ visible }) => {
                       }}
                       className="flex-1 min-h-0 w-full"
                     />
+                    {isFocused && draft?.sessionId === tab.sessionId && (
+                      <label className="block border-t border-border bg-surface p-2 text-xs text-muted">
+                        {t("term.reviewSnippet")}
+                        <textarea
+                          ref={draftRef}
+                          value={draft.command}
+                          onChange={(e) => setDraft({ ...draft, command: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.nativeEvent.isComposing) return;
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              void handleRunSnippet(draft.command, true);
+                            } else if (e.key === "Escape") {
+                              setDraft(null);
+                              instancesRef.current.get(tab.sessionId)?.term.focus();
+                            }
+                          }}
+                          className="mt-1 block w-full bg-background p-1 font-mono-code text-foreground"
+                        />
+                      </label>
+                    )}
                   </div>
                 );
               })}
@@ -636,31 +674,42 @@ export const TerminalView: React.FC<Props> = ({ visible }) => {
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5">
-            {snippets.map((snip) => (
-              <div
-                key={snip.id}
-                onClick={() => void handleRunSnippet(snip.command)}
-                title={snip.command}
-                className="group px-3 py-2 rounded-md bg-surface-overlay hover:bg-secondary border border-[#252a38] flex items-center justify-between gap-2 cursor-pointer transition"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5b647a] group-hover:bg-blue-400 shrink-0" />
-                  <span className="text-xs text-foreground truncate">{snip.name}</span>
+            {Array.from(snippetGroups, ([category, items]) => (
+              <details key={category} className="rounded-md border border-border">
+                <summary className="cursor-pointer px-2.5 py-2 text-xs font-semibold text-foreground">
+                  {category} <span className="text-muted">({items.length})</span>
+                </summary>
+                <div className="space-y-1 px-1 pb-1">
+                  {items.map((snip) => (
+                    <div key={snip.id} className="group flex items-center rounded bg-surface-overlay hover:bg-secondary">
+                      <button
+                        type="button"
+                        onClick={() => void handleRunSnippet(snip.command)}
+                        title={snip.command}
+                        className="flex-1 min-w-0 cursor-pointer px-2 py-1.5 text-left"
+                      >
+                        <span className="block break-words text-xs text-foreground">{snip.name}</span>
+                        {snip.description && (
+                          <span className="block text-[11px] text-muted">
+                            {snip.id === `builtin:${snip.command}`
+                              ? t(`term.snippet.${snip.command.slice(snip.command.indexOf(" ") + 1)}`)
+                              : snip.description}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void api.deleteSnippet(snip.id).then(refreshSnippets)}
+                        title={t("common.delete")}
+                        aria-label={`${t("common.delete")} ${snip.name}`}
+                        className="mr-1 p-1 text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-danger"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void api.deleteSnippet(snip.id).then(refreshSnippets);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 text-muted hover:text-danger cursor-pointer"
-                    title="Delete snippet"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                  <Play className="w-3 h-3 text-muted group-hover:text-foreground" />
-                </div>
-              </div>
+              </details>
             ))}
 
             {addingSnippet && (

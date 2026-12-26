@@ -258,6 +258,15 @@ impl Database {
             conn.execute("ALTER TABLE app_settings ADD COLUMN auto_connect_on_unlock INTEGER NOT NULL DEFAULT 0", [])?;
         }
 
+        let has_snippet_setting: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('app_settings') WHERE name = 'run_snippets_directly')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_snippet_setting {
+            conn.execute("ALTER TABLE app_settings ADD COLUMN run_snippets_directly INTEGER NOT NULL DEFAULT 0", [])?;
+        }
+
         let db = Self {
             conn: Mutex::new(conn),
             path: path.to_path_buf(),
@@ -267,11 +276,13 @@ impl Database {
     }
 
     fn seed_default_snippets(&self) -> AppResult<()> {
-        let conn = self.conn.lock().map_err(|_| AppError::Db("DB lock poisoned".into()))?;
-        let count: i64 = conn.query_row("SELECT COUNT(*) FROM snippets", [], |r| r.get(0))?;
-        if count > 0 {
+        let mut conn = self.conn.lock().map_err(|_| AppError::Db("DB lock poisoned".into()))?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let version: i64 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version >= 1 {
             return Ok(());
         }
+        let count: i64 = tx.query_row("SELECT COUNT(*) FROM snippets", [], |r| r.get(0))?;
         let now = Utc::now().timestamp();
         let defaults = [
             (
@@ -317,12 +328,44 @@ impl Database {
                 "Validate Nginx syntax before reloading gracefully",
             ),
         ];
-        for (name, category, cmd, desc) in defaults {
-            conn.execute(
-                "INSERT INTO snippets (id, name, category, command, description, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![Uuid::new_v4().to_string(), name, category, cmd, desc, now],
-            )?;
+        let insert = "INSERT INTO snippets (id, name, category, command, description, created_at)
+                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
+        if count == 0 {
+            for (name, category, cmd, desc) in defaults {
+                tx.execute(insert, params![Uuid::new_v4().to_string(), name, category, cmd, desc, now])?;
+            }
         }
+
+        for (category, engine) in [("Docker", "docker"), ("Podman", "podman")] {
+            for (suffix, description) in [
+                ("image prune", "Remove dangling images"),
+                ("image prune -a", "Remove all images unused by containers"),
+                ("container prune", "Remove stopped containers"),
+                ("network prune", "Remove unused networks"),
+                ("volume prune", "Remove unused anonymous volumes"),
+                ("volume prune -a", "Remove unused volumes, including named volumes"),
+                ("builder prune", "Clear build cache"),
+                ("builder prune -a", "Clear all unused build cache"),
+                ("pod prune", "Remove stopped pods"),
+                ("system prune", "Basic cleanup"),
+                ("system prune -a", "Extended cleanup"),
+                ("system prune -a --volumes", "Includes volumes · risk of data loss"),
+                ("system df", "Show disk usage"),
+                ("system df -v", "Show disk usage per resource"),
+                ("ps -as", "Show size of each container"),
+            ] {
+                if (engine == "podman" && suffix.starts_with("builder "))
+                    || (engine == "docker" && suffix == "pod prune")
+                {
+                    continue;
+                }
+                let command = format!("{engine} {suffix}");
+                let id = format!("builtin:{command}");
+                tx.execute(insert, params![id, command, category, command, description, now])?;
+            }
+        }
+        tx.pragma_update(None, "user_version", 1)?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -1542,7 +1585,7 @@ impl Database {
         let row: Option<AppSettings> = conn
             .query_row(
                 "SELECT auto_lock_mins, default_monitor_interval_secs, terminal_font_size,
-                        default_ssh_timeout_secs, confirm_dangerous_commands, minimize_to_tray, auto_connect_on_unlock
+                        default_ssh_timeout_secs, confirm_dangerous_commands, minimize_to_tray, auto_connect_on_unlock, run_snippets_directly
                  FROM app_settings WHERE id = 1",
                 [],
                 |r| {
@@ -1554,6 +1597,7 @@ impl Database {
                         confirm_dangerous_commands: r.get::<_, i64>(4)? != 0,
                         minimize_to_tray: r.get::<_, i64>(5).unwrap_or(0) != 0,
                         auto_connect_on_unlock: r.get(6)?,
+                        run_snippets_directly: r.get(7)?,
                     })
                 },
             )
@@ -1570,11 +1614,12 @@ impl Database {
             confirm_dangerous_commands: settings.confirm_dangerous_commands,
             minimize_to_tray: settings.minimize_to_tray,
             auto_connect_on_unlock: settings.auto_connect_on_unlock,
+            run_snippets_directly: settings.run_snippets_directly,
         };
         let conn = self.conn.lock().map_err(|_| AppError::Db("DB lock poisoned".into()))?;
         conn.execute(
-            "INSERT INTO app_settings (id, auto_lock_mins, default_monitor_interval_secs, terminal_font_size, default_ssh_timeout_secs, confirm_dangerous_commands, minimize_to_tray, auto_connect_on_unlock)
-             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO app_settings (id, auto_lock_mins, default_monitor_interval_secs, terminal_font_size, default_ssh_timeout_secs, confirm_dangerous_commands, minimize_to_tray, auto_connect_on_unlock, run_snippets_directly)
+             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(id) DO UPDATE SET
                 auto_lock_mins = excluded.auto_lock_mins,
                 default_monitor_interval_secs = excluded.default_monitor_interval_secs,
@@ -1582,7 +1627,8 @@ impl Database {
                 default_ssh_timeout_secs = excluded.default_ssh_timeout_secs,
                 confirm_dangerous_commands = excluded.confirm_dangerous_commands,
                 minimize_to_tray = excluded.minimize_to_tray,
-                auto_connect_on_unlock = excluded.auto_connect_on_unlock",
+                auto_connect_on_unlock = excluded.auto_connect_on_unlock,
+                run_snippets_directly = excluded.run_snippets_directly",
             params![
                 clamped.auto_lock_mins,
                 clamped.default_monitor_interval_secs,
@@ -1590,7 +1636,8 @@ impl Database {
                 clamped.default_ssh_timeout_secs,
                 if clamped.confirm_dangerous_commands { 1i64 } else { 0i64 },
                 clamped.minimize_to_tray,
-                clamped.auto_connect_on_unlock
+                clamped.auto_connect_on_unlock,
+                clamped.run_snippets_directly
             ],
         )?;
         Ok(clamped)
@@ -2491,5 +2538,35 @@ impl Database {
             ],
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod snippet_tests {
+    use super::*;
+
+    #[test]
+    fn upgrades_existing_snippets_once_and_preserves_deletions() {
+        let db = Database::open(Path::new(":memory:")).unwrap();
+        {
+            let conn = db.conn.lock().unwrap();
+            conn.execute("DELETE FROM snippets", []).unwrap();
+            conn.execute(
+                "INSERT INTO snippets (id, name, category, command, description, created_at)
+                 VALUES ('custom', 'Mine', 'General', 'uptime', '', 0)",
+                [],
+            ).unwrap();
+            conn.pragma_update(None, "user_version", 0).unwrap();
+        }
+        db.seed_default_snippets().unwrap();
+        let rows = db.list_snippets().unwrap();
+        assert_eq!(rows.len(), 28);
+        assert!(rows.iter().any(|s| s.id == "custom"));
+        assert_eq!(rows.iter().filter(|s| s.category == "Docker").count(), 14);
+        assert_eq!(rows.iter().filter(|s| s.category == "Podman").count(), 13);
+        assert!(!rows.iter().any(|s| s.command.starts_with("podman builder") || s.command == "docker pod prune"));
+        db.delete_snippet("builtin:podman pod prune").unwrap();
+        db.seed_default_snippets().unwrap();
+        assert_eq!(db.list_snippets().unwrap().len(), 27);
     }
 }
