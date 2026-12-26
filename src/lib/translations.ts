@@ -357,6 +357,7 @@ const DICT: Record<string, { vi: string; en: string }> = {
   "containers.state": { vi: "Trạng thái", en: "State" },
   "containers.ports": { vi: "Cổng", en: "Ports" },
   "containers.uptime": { vi: "Thời gian hoạt động", en: "Uptime" },
+  "containers.resizeInspector": { vi: "Điều chỉnh chiều cao bảng chi tiết", en: "Resize details panel" },
   "containers.actions": { vi: "Thao tác", en: "Actions" },
   "containers.action": { vi: "Thao tác", en: "Action" },
   "containers.openPty": {

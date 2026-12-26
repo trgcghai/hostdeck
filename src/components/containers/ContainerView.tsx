@@ -1,3 +1,4 @@
+import { ContainerSplitPane } from "./ContainerSplitPane";
 import React, { useEffect, useState } from "react";
 import {
   Play,
@@ -455,7 +456,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
 
       {/* Main Content Area */}
       {tab === "containers" && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+        <ContainerSplitPane>
           {/* Containers Table */}
           <div className="flex-1 min-h-0 bg-surface border border-border-strong rounded-lg overflow-auto">
             <table className="w-full text-left border-collapse">
@@ -584,7 +585,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
           </div>
 
           {/* Bottom Docked Inspector Panel matching Screenshot 4 */}
-          <div className="h-64 shrink-0 bg-surface border border-border-strong rounded-lg flex flex-col overflow-hidden">
+          <div className="min-h-0 bg-surface border border-border-strong rounded-lg flex flex-col overflow-hidden">
             <div className="h-10 px-3.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-5 h-full">
                 {(["logs", "exec", "inspect", "env", "stats"] as const).map(
@@ -753,7 +754,7 @@ export function ContainerView({ engine }: { engine: keyof typeof clients }) {
               )}
             </div>
           </div>
-        </div>
+        </ContainerSplitPane>
       )}
 
       {/* Images Tab */}
