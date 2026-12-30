@@ -32,6 +32,8 @@ import {
   Loader2,
   CheckCircle2,
   ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
 } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
 import { useT } from "../../lib/i18n";
@@ -82,6 +84,171 @@ function getImageMime(name: string): string {
   if (ext === "ico") return "image/x-icon";
   return `image/${ext || "png"}`;
 }
+
+const MAX_FOLDER_SIZE_PATHS = 300;
+const FOLDER_SIZE_TTL_MS = 2 * 60 * 1000;
+const LOCAL_SIZE_CONCURRENCY = 3;
+const REMOTE_SIZE_CONCURRENCY = 4;
+
+type FolderSizeMap = Record<string, number | null>;
+
+interface CachedFolderSize {
+  size: number | null;
+  at: number;
+}
+
+// Module-level caches survive switching workspace tabs; explicit refresh
+// invalidates entries for the current listing.
+const localSizeCache = new Map<string, CachedFolderSize>();
+const remoteSizeCache = new Map<string, CachedFolderSize>();
+
+async function fetchLocalFolderSize(path: string): Promise<number | null> {
+  const entries = await api.localDirSizes([path]);
+  return entries[0]?.size ?? null;
+}
+
+async function fetchRemoteFolderSize(
+  serverId: string,
+  path: string
+): Promise<number | null> {
+  const entries = await api.sftpDirSizes(serverId, [path]);
+  return entries[0]?.size ?? null;
+}
+
+/**
+ * Resolves folder sizes one path at a time with bounded concurrency so large
+ * folders do not hold up the rest of the listing. Results are applied
+ * progressively and stale work stops scheduling new scans.
+ */
+async function loadFolderSizesProgressively(
+  paths: string[],
+  concurrency: number,
+  isCancelled: () => boolean,
+  fetchSize: (path: string) => Promise<number | null>,
+  onResult: (path: string, size: number | null) => void,
+  onDone: () => void
+): Promise<void> {
+  if (paths.length === 0) return;
+  let nextIndex = 0;
+  const worker = async () => {
+    while (!isCancelled()) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= paths.length) return;
+      const path = paths[index];
+      let size: number | null = null;
+      try {
+        size = await fetchSize(path);
+      } catch {
+        size = null;
+      }
+      if (!isCancelled()) onResult(path, size);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, paths.length) }, () => worker())
+  );
+  if (!isCancelled()) onDone();
+}
+
+const FolderSize: React.FC<{
+  path: string;
+  sizes: FolderSizeMap;
+  loading: boolean;
+}> = ({ path, sizes, loading }) => {
+  if (path in sizes) {
+    const size = sizes[path];
+    if (size === null) return <>-</>;
+    return (
+      <span title={`${size.toLocaleString()} bytes`}>{formatBytes(size)}</span>
+    );
+  }
+  if (loading) {
+    return <Loader2 className="inline size-3 animate-spin" />;
+  }
+  return <>-</>;
+};
+
+type SortKey = "name" | "size";
+type SortDirection = "asc" | "desc";
+
+interface SortState {
+  key: SortKey;
+  direction: SortDirection;
+}
+
+const DEFAULT_SORT: SortState = { key: "name", direction: "asc" };
+
+function nextSortState(current: SortState): SortState {
+  if (current.key === "name") {
+    return current.direction === "asc"
+      ? { key: "name", direction: "desc" }
+      : { key: "size", direction: "desc" };
+  }
+  return current.direction === "desc"
+    ? { key: "size", direction: "asc" }
+    : { key: "name", direction: "asc" };
+}
+
+interface SortableEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+}
+
+function compareEntryNames(a: SortableEntry, b: SortableEntry): number {
+  return a.name.localeCompare(b.name, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+function sortEntries<T extends SortableEntry>(
+  entries: T[],
+  sort: SortState,
+  dirSizes: FolderSizeMap
+): T[] {
+  const direction = sort.direction === "asc" ? 1 : -1;
+  return [...entries].sort((a, b) => {
+    // Keep folders grouped first, matching the backend's default ordering.
+    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+    if (sort.key === "name") {
+      return compareEntryNames(a, b) * direction;
+    }
+    const sizeA = a.isDir ? dirSizes[a.path] ?? null : a.size;
+    const sizeB = b.isDir ? dirSizes[b.path] ?? null : b.size;
+    if (sizeA === null && sizeB === null) return compareEntryNames(a, b);
+    if (sizeA === null) return 1;
+    if (sizeB === null) return -1;
+    if (sizeA !== sizeB) return (sizeA - sizeB) * direction;
+    return compareEntryNames(a, b);
+  });
+}
+
+const SortButton: React.FC<{ sort: SortState; onCycle: () => void }> = ({
+  sort,
+  onCycle,
+}) => {
+  const { t } = useT();
+  return (
+    <button
+      type="button"
+      onClick={onCycle}
+      title={t("sftp.sortHint")}
+      aria-label={t("sftp.sortHint")}
+      className="np-btn inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-medium"
+    >
+      <ArrowUpDown className="size-3" />
+      <span>{sort.key === "name" ? t("sftp.name") : t("sftp.size")}</span>
+      {sort.direction === "asc" ? (
+        <ArrowUp className="size-3" />
+      ) : (
+        <ArrowDown className="size-3" />
+      )}
+    </button>
+  );
+};
 
 interface TransferItem {
   id: string;
@@ -156,6 +323,12 @@ export const FileManagerView: React.FC = () => {
   const [remoteEntries, setRemoteEntries] = useState<SftpEntry[]>([]);
   const [selectedRemote, setSelectedRemote] = useState<SftpEntry | null>(null);
   const [loadingRemote, setLoadingRemote] = useState(false);
+  const [localDirSizes, setLocalDirSizes] = useState<FolderSizeMap>({});
+  const [remoteDirSizes, setRemoteDirSizes] = useState<FolderSizeMap>({});
+  const [loadingLocalSizes, setLoadingLocalSizes] = useState(false);
+  const [loadingRemoteSizes, setLoadingRemoteSizes] = useState(false);
+  const [localSort, setLocalSort] = useState<SortState>(DEFAULT_SORT);
+  const [remoteSort, setRemoteSort] = useState<SortState>(DEFAULT_SORT);
   const [openingPath, setOpeningPath] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -188,11 +361,17 @@ export const FileManagerView: React.FC = () => {
   remotePathRef.current = remotePath;
   const serverRef = useRef(server);
   serverRef.current = server;
+  const remoteRequest = useRef(0);
+  const localSizeRequest = useRef(0);
+  const remoteSizeRequest = useRef(0);
 
   const loadLocal = useCallback(
-    async (path?: string | null, showDrives = false) => {
+    async (path?: string | null, showDrives = false, forceRefresh = false) => {
       const request = ++localRequest.current;
+      const sizeRequest = ++localSizeRequest.current;
       setLoadingLocal(true);
+      setLocalDirSizes({});
+      setLoadingLocalSizes(false);
       try {
         if (showDrives) {
           const roots = await api.localListDrives();
@@ -204,6 +383,38 @@ export const FileManagerView: React.FC = () => {
           if (request !== localRequest.current) return;
           setLocalListing(listing);
           setDriveRoots(null);
+          const dirPaths = listing.entries
+            .filter((entry) => entry.isDir)
+            .map((entry) => entry.path)
+            .slice(0, MAX_FOLDER_SIZE_PATHS);
+          const now = Date.now();
+          const resolved: FolderSizeMap = {};
+          const pending: string[] = [];
+          for (const dirPath of dirPaths) {
+            const cached = forceRefresh
+              ? undefined
+              : localSizeCache.get(dirPath);
+            if (cached && now - cached.at < FOLDER_SIZE_TTL_MS) {
+              resolved[dirPath] = cached.size;
+            } else {
+              pending.push(dirPath);
+            }
+          }
+          setLocalDirSizes(resolved);
+          if (pending.length > 0) {
+            setLoadingLocalSizes(true);
+            void loadFolderSizesProgressively(
+              pending,
+              LOCAL_SIZE_CONCURRENCY,
+              () => sizeRequest !== localSizeRequest.current,
+              fetchLocalFolderSize,
+              (dirPath, size) => {
+                localSizeCache.set(dirPath, { size, at: Date.now() });
+                setLocalDirSizes((prev) => ({ ...prev, [dirPath]: size }));
+              },
+              () => setLoadingLocalSizes(false)
+            );
+          }
         }
         setSelectedLocal(null);
       } catch (err) {
@@ -222,19 +433,62 @@ export const FileManagerView: React.FC = () => {
   );
 
   const loadRemote = useCallback(
-    async (path: string) => {
+    async (path: string, forceRefresh = false) => {
       const srv = serverRef.current;
       if (!srv?.connected) return;
+      const request = ++remoteRequest.current;
+      const sizeRequest = ++remoteSizeRequest.current;
       setLoadingRemote(true);
+      setRemoteDirSizes({});
+      setLoadingRemoteSizes(false);
       try {
         const items = await api.sftpListDir(srv.id, path);
+        if (request !== remoteRequest.current) return;
         setRemotePath(path);
         setRemoteEntries(items);
         setSelectedRemote(null);
+        const dirPaths = items
+          .filter((entry) => entry.isDir && !entry.isSymlink)
+          .map((entry) => entry.path)
+          .slice(0, MAX_FOLDER_SIZE_PATHS);
+        const now = Date.now();
+        const cachePrefix = `${srv.id}:`;
+        const resolved: FolderSizeMap = {};
+        const pending: string[] = [];
+        for (const dirPath of dirPaths) {
+          const cached = forceRefresh
+            ? undefined
+            : remoteSizeCache.get(`${cachePrefix}${dirPath}`);
+          if (cached && now - cached.at < FOLDER_SIZE_TTL_MS) {
+            resolved[dirPath] = cached.size;
+          } else {
+            pending.push(dirPath);
+          }
+        }
+        setRemoteDirSizes(resolved);
+        if (pending.length > 0) {
+          setLoadingRemoteSizes(true);
+          void loadFolderSizesProgressively(
+            pending,
+            REMOTE_SIZE_CONCURRENCY,
+            () => sizeRequest !== remoteSizeRequest.current,
+            (dirPath) => fetchRemoteFolderSize(srv.id, dirPath),
+            (dirPath, size) => {
+              remoteSizeCache.set(`${cachePrefix}${dirPath}`, {
+                size,
+                at: Date.now(),
+              });
+              setRemoteDirSizes((prev) => ({ ...prev, [dirPath]: size }));
+            },
+            () => setLoadingRemoteSizes(false)
+          );
+        }
       } catch (err) {
-        pushToast("error", extractErrorMessage(err));
+        if (request === remoteRequest.current) {
+          pushToast("error", extractErrorMessage(err));
+        }
       } finally {
-        setLoadingRemote(false);
+        if (request === remoteRequest.current) setLoadingRemote(false);
       }
     },
     [pushToast]
@@ -749,11 +1003,17 @@ export const FileManagerView: React.FC = () => {
     );
   }
 
-  const visibleLocal = (localListing?.entries ?? []).filter(
-    (e) => showHidden || !e.name.startsWith(".")
+  const visibleLocal = sortEntries(
+    (localListing?.entries ?? []).filter(
+      (e) => showHidden || !e.name.startsWith(".")
+    ),
+    localSort,
+    localDirSizes
   );
-  const visibleRemote = remoteEntries.filter(
-    (e) => showHidden || !e.name.startsWith(".")
+  const visibleRemote = sortEntries(
+    remoteEntries.filter((e) => showHidden || !e.name.startsWith(".")),
+    remoteSort,
+    remoteDirSizes
   );
   const remoteSegments = remotePath.split("/").filter(Boolean);
   const activeCount = transfers.filter((tr) => tr.status === "active").length;
@@ -830,8 +1090,8 @@ export const FileManagerView: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              void loadLocal(localListing?.path, driveRoots !== null);
-              void loadRemote(remotePath);
+              void loadLocal(localListing?.path, driveRoots !== null, true);
+              void loadRemote(remotePath, true);
             }}
             title={t("common.refresh")}
             className="np-btn inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground"
@@ -903,26 +1163,34 @@ export const FileManagerView: React.FC = () => {
             <span className="truncate text-xs font-semibold text-foreground">
               {t("sftp.local")} · <span className="font-mono-code font-normal text-muted">{driveRoots !== null ? t("sftp.thisPc") : localListing?.path || "~"}</span>
             </span>
-            {driveRoots === null && (
-              <button
-                type="button"
-                onClick={() => void loadLocal(null, true)}
-                className="np-btn ml-auto inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs"
-              >
-                <HardDrive className="size-3.5" />{t("sftp.thisPc")}
-              </button>
-            )}
-            {localListing && (
-              <button
-                type="button"
-                onClick={() => void loadLocal(localListing.parent, !localListing.parent)}
-                className="cursor-pointer rounded-md p-1 text-muted hover:bg-item-hover hover:text-foreground"
-                title={t("sftp.parentFolder")}
-                aria-label={t("sftp.parentFolder")}
-              >
-                <ArrowUp className="size-3.5" />
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-1">
+              {driveRoots === null && localListing && (
+                <SortButton
+                  sort={localSort}
+                  onCycle={() => setLocalSort(nextSortState)}
+                />
+              )}
+              {driveRoots === null && (
+                <button
+                  type="button"
+                  onClick={() => void loadLocal(null, true)}
+                  className="np-btn ml-auto inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs"
+                >
+                  <HardDrive className="size-3.5" />{t("sftp.thisPc")}
+                </button>
+              )}
+              {localListing && (
+                <button
+                  type="button"
+                  onClick={() => void loadLocal(localListing.parent, !localListing.parent)}
+                  className="cursor-pointer rounded-md p-1 text-muted hover:bg-item-hover hover:text-foreground"
+                  title={t("sftp.parentFolder")}
+                  aria-label={t("sftp.parentFolder")}
+                >
+                  <ArrowUp className="size-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -990,7 +1258,15 @@ export const FileManagerView: React.FC = () => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono-code text-[11px] text-muted">
-                        {entry.isDir ? "-" : formatBytes(entry.size)}
+                        {entry.isDir ? (
+                          <FolderSize
+                            path={entry.path}
+                            sizes={localDirSizes}
+                            loading={loadingLocalSizes}
+                          />
+                        ) : (
+                          formatBytes(entry.size)
+                        )}
                       </td>
                       <td
                         className="whitespace-nowrap py-1.5 pr-3 text-right"
@@ -1067,29 +1343,35 @@ export const FileManagerView: React.FC = () => {
           </div>
 
           {/* Remote Breadcrumb */}
-          <div className="flex items-center gap-1 overflow-x-auto border-b border-border px-3.5 py-1.5 font-mono-code text-[11px] text-muted">
-            <button
-              type="button"
-              onClick={() => void loadRemote("/")}
-              className="cursor-pointer hover:text-foreground"
-            >
-              /
-            </button>
-            {remoteSegments.map((seg, i) => {
-              const target = "/" + remoteSegments.slice(0, i + 1).join("/");
-              return (
-                <React.Fragment key={target}>
-                  <ChevronRight className="size-3 shrink-0 text-muted" />
-                  <button
-                    type="button"
-                    onClick={() => void loadRemote(target)}
-                    className="shrink-0 cursor-pointer hover:text-foreground"
-                  >
-                    {seg}
-                  </button>
-                </React.Fragment>
-              );
-            })}
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-1.5 text-[11px] text-muted">
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto font-mono-code">
+              <button
+                type="button"
+                onClick={() => void loadRemote("/")}
+                className="cursor-pointer hover:text-foreground"
+              >
+                /
+              </button>
+              {remoteSegments.map((seg, i) => {
+                const target = "/" + remoteSegments.slice(0, i + 1).join("/");
+                return (
+                  <React.Fragment key={target}>
+                    <ChevronRight className="size-3 shrink-0 text-muted" />
+                    <button
+                      type="button"
+                      onClick={() => void loadRemote(target)}
+                      className="shrink-0 cursor-pointer hover:text-foreground"
+                    >
+                      {seg}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+            <SortButton
+              sort={remoteSort}
+              onCycle={() => setRemoteSort(nextSortState)}
+            />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1163,7 +1445,19 @@ export const FileManagerView: React.FC = () => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono-code text-[11px] text-muted">
-                        {entry.isDir ? "-" : formatBytes(entry.size)}
+                        {entry.isDir ? (
+                          entry.isSymlink ? (
+                            "-"
+                          ) : (
+                            <FolderSize
+                              path={entry.path}
+                              sizes={remoteDirSizes}
+                              loading={loadingRemoteSizes}
+                            />
+                          )
+                        ) : (
+                          formatBytes(entry.size)
+                        )}
                       </td>
                       <td className="hidden whitespace-nowrap py-1.5 pr-2 font-mono-code text-[11px] text-muted xl:table-cell">
                         {entry.permissions || "-"}

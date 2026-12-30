@@ -193,6 +193,13 @@ pub struct SftpEntry {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DirSizeEntry {
+    pub path: String,
+    pub size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WriteFileResult {
     pub backup_id: Option<String>,
 }

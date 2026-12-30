@@ -143,10 +143,66 @@ export interface SftpEntry {
   modifiedAt: number;
 }
 
+export interface DirSizeEntry {
+  path: string;
+  size: number | null;
+}
+
 export interface UploadPathResult {
   filesCount: number;
   totalBytes: number;
   isDir: boolean;
+}
+
+export interface EnvFileInfo {
+  name: string;
+  path: string;
+  isExample: boolean;
+}
+
+export interface EnvProject {
+  name: string;
+  path: string;
+  types: string[];
+  envFiles: EnvFileInfo[];
+}
+
+export interface EnvScanResult {
+  projects: EnvProject[];
+  scannedAt: number;
+  roots: string[];
+}
+
+export interface EnvEntry {
+  line: number;
+  key: string;
+  value: string;
+}
+
+export interface EnvIssue {
+  line: number;
+  message: string;
+}
+
+export interface EnvFileContent {
+  path: string;
+  content: string;
+  entries: EnvEntry[];
+  issues: EnvIssue[];
+  hash: string;
+}
+
+export interface EnvSearchMatch {
+  projectName: string;
+  projectPath: string;
+  envFile: string;
+  key: string;
+  line: number;
+}
+
+export interface EnvSearchResult {
+  matches: EnvSearchMatch[];
+  truncated: boolean;
 }
 
 export interface ConfigBackupRecord {
@@ -202,7 +258,9 @@ export type ActiveSection =
   | "monitor"
   | "terminal"
   | "files"
+  | "env"
   | "services"
+  | "tmux"
   | "ports"
   | "security"
   | "maintenance"
@@ -234,6 +292,42 @@ export interface SystemdService {
 export interface LogQueryResult {
   source: string;
   lines: string[];
+}
+
+export interface TmuxPane {
+  id: string;
+  windowId: string;
+  index: number;
+  title: string;
+  currentCommand: string;
+  active: boolean;
+  width: number;
+  height: number;
+  pid: number;
+}
+
+export interface TmuxWindow {
+  id: string;
+  index: number;
+  name: string;
+  active: boolean;
+  panes: TmuxPane[];
+}
+
+export interface TmuxSession {
+  id: string;
+  name: string;
+  attached: number;
+  created: number;
+  activity: number;
+  windows: TmuxWindow[];
+}
+
+export interface TmuxOverview {
+  installed: boolean;
+  version: string | null;
+  error: string | null;
+  sessions: TmuxSession[];
 }
 
 export interface ListeningPort {

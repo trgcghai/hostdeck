@@ -23,6 +23,8 @@ import {
   Zap,
   Settings,
   Info,
+  SquareTerminal,
+  FileKey2,
 } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
 import { useT } from "../../lib/i18n";
@@ -79,6 +81,7 @@ export const CommandPalette: React.FC = () => {
       { id: "nav-dashboard", label: t("sec.monitor"), subtitle: translate(lang, "commandPalette.cpuMemoryDiskNetworkAndDocker"), group: gView, icon: LayoutGrid, onSelect: () => setActiveSection("monitor") },
       { id: "nav-terminal", label: t("sec.terminal"), subtitle: translate(lang, "commandPalette.interactiveSshShellWithSplitPanes"), group: gView, icon: Terminal, onSelect: () => setActiveSection("terminal") },
       { id: "nav-files", label: t("sec.files"), subtitle: translate(lang, "commandPalette.dualPaneLocalAndRemoteFileManager"), group: gView, icon: FolderOpen, onSelect: () => setActiveSection("files") },
+      { id: "nav-env", label: t("sec.env"), subtitle: translate(lang, "commandPalette.discoverProjectEnvFilesAndEditSafely"), group: gView, icon: FileKey2, onSelect: () => setActiveSection("env") },
       { id: "nav-docker", label: t("sec.docker"), subtitle: t("containers.summary"), group: gView, icon: Container, onSelect: () => setActiveSection("docker") },
       { id: "nav-podman", label: t("sec.podman"), subtitle: t("containers.summary"), group: gView, icon: Container, onSelect: () => setActiveSection("podman") },
       { id: "nav-proxy", label: t("sec.proxy"), subtitle: translate(lang, "commandPalette.cloudflareTunnelCloudflaredNginxSsl"), group: gView, icon: Globe, onSelect: () => setActiveSection("proxy") },
@@ -86,6 +89,7 @@ export const CommandPalette: React.FC = () => {
       { id: "nav-security", label: t("sec.security"), subtitle: translate(lang, "commandPalette.ufwRulesListeningPortsFail2banSshKeys"), group: gSec, icon: Shield, onSelect: () => setActiveSection("security") },
       { id: "nav-maintenance", label: t("sec.maintenance"), subtitle: translate(lang, "commandPalette.crontabPackageUpgradesDiskUsage"), group: gSys, icon: Clock, onSelect: () => setActiveSection("maintenance") },
       { id: "nav-services", label: t("sec.services"), subtitle: translate(lang, "commandPalette.systemdUnitsAndJournalctlLogs"), group: gSys, icon: Activity, onSelect: () => setActiveSection("services") },
+      { id: "nav-tmux", label: t("sec.tmux"), subtitle: translate(lang, "commandPalette.tmuxSessionsWindowsAndPanes"), group: gSys, icon: SquareTerminal, onSelect: () => setActiveSection("tmux") },
       { id: "nav-ports", label: t("sec.ports"), subtitle: "ss -tulpn TCP/UDP", group: gSys, icon: Radar, onSelect: () => setActiveSection("ports") },
       { id: "nav-batch", label: t("sec.batch"), subtitle: translate(lang, "commandPalette.runACommandAcrossMultipleServers"), group: gTools, icon: Radio, onSelect: () => setActiveSection("batch") },
       { id: "nav-alerts", label: t("sec.alerts"), subtitle: "Telegram, Discord, Webhook", group: gTools, icon: Bell, onSelect: () => setActiveSection("alerts") },

@@ -8,8 +8,8 @@ use crate::error::{AppError, AppResult};
 use crate::modules::updates::{self, Activity, Updates};
 
 use crate::models::{
-    AuditLogRecord, ConfigBackupRecord, ConnectionTestResult, DemoVpsStatus, ExecCommandOutput,
-    MetricHistoryPoint, ServerMetrics, ServerRecord, SftpEntry, SnippetRecord, SshKeyRecord,
+    AuditLogRecord, ConfigBackupRecord, ConnectionTestResult, DemoVpsStatus, DirSizeEntry,
+    ExecCommandOutput, MetricHistoryPoint, ServerMetrics, ServerRecord, SftpEntry, SnippetRecord, SshKeyRecord,
     UpsertServerInput, UpsertSnippetInput, VaultStatus, WriteFileResult,
 };
 use crate::modules::{
@@ -26,6 +26,7 @@ use crate::modules::{
     diagnostics::{self, BenchmarkReport, DiagnosticOutput},
     podman,
     docker::{self, DeployComposeInput, DockerOverview},
+    env_manager::{self, EnvFileContent, EnvScanResult, EnvSearchResult},
     fleet_ops::{self, BatchExecItemResult},
     maintenance::{
         self, CronJob, DiskUsageEntry, PackageStatus, SaveCronJobsInput, SystemMaintenanceInfo,
@@ -40,6 +41,7 @@ use crate::modules::{
     },
     ssh_import::{self, SshConfigCandidate},
     systemd::{self, LogQueryResult, SystemdService},
+    tmux::{self, TmuxOverview},
     vault_ops::{self, AppSettings, StorageStats, VaultExportSummary, VaultImportSummary},
 };
 use crate::monitor::METRICS_BATCH_COMMAND;
@@ -496,7 +498,7 @@ pub async fn terminal_open(
     let _ = state.vault.get_key()?;
     let sid = state
         .terminals
-        .open_session(app, &state.ssh_pool, &server_id, cols, rows)
+        .open_session(app, &state.ssh_pool, &server_id, cols, rows, None)
         .await?;
     state.db.log_audit(
         Some(&server_id),
@@ -549,6 +551,16 @@ pub async fn sftp_list_dir(
 }
 
 #[tauri::command]
+pub async fn sftp_dir_sizes(
+    state: State<'_, AppState>,
+    server_id: String,
+    paths: Vec<String>,
+) -> AppResult<Vec<DirSizeEntry>> {
+    let _ = state.vault.get_key()?;
+    sftp::remote_dir_sizes(&state.ssh_pool, &server_id, &paths).await
+}
+
+#[tauri::command]
 pub async fn sftp_read_file(
     state: State<'_, AppState>,
     server_id: String,
@@ -566,6 +578,138 @@ pub async fn sftp_read_file_base64(
 ) -> AppResult<String> {
     let _ = state.vault.get_key()?;
     sftp::read_file_base64(&state.ssh_pool, &server_id, &path).await
+}
+
+// --- Env Manager ---
+
+#[tauri::command]
+pub async fn env_scan_projects(
+    state: State<'_, AppState>,
+    server_id: String,
+) -> AppResult<EnvScanResult> {
+    let _ = state.vault.get_key()?;
+    env_manager::scan_projects(&state.ssh_pool, &server_id).await
+}
+
+#[tauri::command]
+pub async fn env_read_file(
+    state: State<'_, AppState>,
+    server_id: String,
+    path: String,
+) -> AppResult<EnvFileContent> {
+    let _ = state.vault.get_key()?;
+    env_manager::read_env_file(&state.ssh_pool, &server_id, &path).await
+}
+
+#[tauri::command]
+pub async fn env_save_file(
+    state: State<'_, AppState>,
+    server_id: String,
+    path: String,
+    content: String,
+    expected_hash: String,
+) -> AppResult<EnvFileContent> {
+    let _ = state.vault.get_key()?;
+    let (saved, backup_id) = env_manager::save_env_file(
+        &state.ssh_pool,
+        &state.db,
+        &server_id,
+        &path,
+        &content,
+        &expected_hash,
+    )
+    .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "env.save",
+        &saved.path,
+        "ok",
+        &format!(
+            "Saved {} key(s) (backup_id={})",
+            saved.entries.len(),
+            backup_id.as_deref().unwrap_or("unchanged")
+        ),
+    );
+    Ok(saved)
+}
+
+#[tauri::command]
+pub async fn env_create_file(
+    state: State<'_, AppState>,
+    server_id: String,
+    path: String,
+    content: String,
+) -> AppResult<EnvFileContent> {
+    let _ = state.vault.get_key()?;
+    let saved =
+        env_manager::create_env_file(&state.ssh_pool, &state.db, &server_id, &path, &content)
+            .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "env.create",
+        &saved.path,
+        "ok",
+        &format!("Created env file with {} key(s)", saved.entries.len()),
+    );
+    Ok(saved)
+}
+
+#[tauri::command]
+pub async fn env_rename_file(
+    state: State<'_, AppState>,
+    server_id: String,
+    old_path: String,
+    new_path: String,
+) -> AppResult<EnvFileContent> {
+    let _ = state.vault.get_key()?;
+    let renamed = env_manager::rename_env_file(
+        &state.ssh_pool,
+        &state.db,
+        &server_id,
+        &old_path,
+        &new_path,
+    )
+    .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "env.rename",
+        &old_path,
+        "ok",
+        &format!("Renamed env file to {}", renamed.path),
+    );
+    Ok(renamed)
+}
+
+#[tauri::command]
+pub async fn env_delete_file(
+    state: State<'_, AppState>,
+    server_id: String,
+    path: String,
+) -> AppResult<()> {
+    let _ = state.vault.get_key()?;
+    let backup_id = env_manager::delete_env_file(&state.ssh_pool, &state.db, &server_id, &path)
+        .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "env.delete",
+        &path,
+        "ok",
+        &format!(
+            "Deleted env file (backup_id={})",
+            backup_id.as_deref().unwrap_or("unchanged")
+        ),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn env_search_keys(
+    state: State<'_, AppState>,
+    server_id: String,
+    query: String,
+) -> AppResult<EnvSearchResult> {
+    let _ = state.vault.get_key()?;
+    env_manager::search_keys(&state.ssh_pool, &server_id, &query).await
 }
 
 #[tauri::command]
@@ -2278,6 +2422,266 @@ pub async fn pm2_get_logs(
     pm2::get_logs(&state.ssh_pool, &server_id, &target, lines.unwrap_or(100)).await
 }
 
+// --- Tmux Session Manager ---
+
+#[tauri::command]
+pub async fn tmux_overview(
+    state: State<'_, AppState>,
+    server_id: String,
+) -> AppResult<TmuxOverview> {
+    let _ = state.vault.get_key()?;
+    tmux::overview(&state.ssh_pool, &server_id).await
+}
+
+#[tauri::command]
+pub async fn tmux_create_session(
+    state: State<'_, AppState>,
+    server_id: String,
+    name: String,
+    start_dir: Option<String>,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg =
+        tmux::create_session(&state.ssh_pool, &server_id, &name, start_dir.as_deref()).await?;
+    state
+        .db
+        .log_audit(Some(&server_id), "tmux.create", &name, "ok", &msg);
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_rename_session(
+    state: State<'_, AppState>,
+    server_id: String,
+    session_id: String,
+    new_name: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::rename_session(&state.ssh_pool, &server_id, &session_id, &new_name).await?;
+    state
+        .db
+        .log_audit(Some(&server_id), "tmux.rename", &session_id, "ok", &msg);
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_kill_session(
+    state: State<'_, AppState>,
+    server_id: String,
+    session_id: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::kill_session(&state.ssh_pool, &server_id, &session_id).await?;
+    state
+        .db
+        .log_audit(Some(&server_id), "tmux.kill", &session_id, "ok", &msg);
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_new_window(
+    state: State<'_, AppState>,
+    server_id: String,
+    session_id: String,
+    name: Option<String>,
+    start_dir: Option<String>,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::new_window(
+        &state.ssh_pool,
+        &server_id,
+        &session_id,
+        name.as_deref(),
+        start_dir.as_deref(),
+    )
+    .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "tmux.new_window",
+        &session_id,
+        "ok",
+        &msg,
+    );
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_rename_window(
+    state: State<'_, AppState>,
+    server_id: String,
+    window_id: String,
+    name: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::rename_window(&state.ssh_pool, &server_id, &window_id, &name).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "tmux.rename_window",
+        &window_id,
+        "ok",
+        &msg,
+    );
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_kill_window(
+    state: State<'_, AppState>,
+    server_id: String,
+    window_id: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::kill_window(&state.ssh_pool, &server_id, &window_id).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "tmux.kill_window",
+        &window_id,
+        "ok",
+        &msg,
+    );
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_split_pane(
+    state: State<'_, AppState>,
+    server_id: String,
+    pane_id: String,
+    direction: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::split_pane(&state.ssh_pool, &server_id, &pane_id, &direction).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "tmux.split_pane",
+        &pane_id,
+        "ok",
+        &msg,
+    );
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_kill_pane(
+    state: State<'_, AppState>,
+    server_id: String,
+    pane_id: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::kill_pane(&state.ssh_pool, &server_id, &pane_id).await?;
+    state
+        .db
+        .log_audit(Some(&server_id), "tmux.kill_pane", &pane_id, "ok", &msg);
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_select_window(
+    state: State<'_, AppState>,
+    server_id: String,
+    window_id: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    tmux::select_window(&state.ssh_pool, &server_id, &window_id).await
+}
+
+#[tauri::command]
+pub async fn tmux_select_pane(
+    state: State<'_, AppState>,
+    server_id: String,
+    pane_id: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    tmux::select_pane(&state.ssh_pool, &server_id, &pane_id).await
+}
+
+#[tauri::command]
+pub async fn tmux_send_key(
+    state: State<'_, AppState>,
+    server_id: String,
+    pane_id: String,
+    key: String,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::send_key(&state.ssh_pool, &server_id, &pane_id, &key).await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "tmux.send_key",
+        &pane_id,
+        "ok",
+        &key,
+    );
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_capture_pane(
+    state: State<'_, AppState>,
+    server_id: String,
+    pane_id: String,
+    lines: Option<u32>,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    tmux::capture_pane(&state.ssh_pool, &server_id, &pane_id, lines.unwrap_or(200)).await
+}
+
+#[tauri::command]
+pub async fn tmux_send_keys(
+    state: State<'_, AppState>,
+    server_id: String,
+    pane_id: String,
+    text: String,
+    enter: Option<bool>,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let msg = tmux::send_keys(
+        &state.ssh_pool,
+        &server_id,
+        &pane_id,
+        &text,
+        enter.unwrap_or(true),
+    )
+    .await?;
+    let summary = format!("{} chars", text.chars().count());
+    state
+        .db
+        .log_audit(Some(&server_id), "tmux.send_keys", &pane_id, "ok", &summary);
+    Ok(msg)
+}
+
+#[tauri::command]
+pub async fn tmux_attach(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    server_id: String,
+    session_id: String,
+    cols: u32,
+    rows: u32,
+    window_id: Option<String>,
+    pane_id: Option<String>,
+) -> AppResult<String> {
+    let _ = state.vault.get_key()?;
+    let command = tmux::attach_command(&session_id)?;
+    if let Some(window_id) = window_id.as_deref() {
+        tmux::select_window(&state.ssh_pool, &server_id, window_id).await?;
+    }
+    if let Some(pane_id) = pane_id.as_deref() {
+        tmux::select_pane(&state.ssh_pool, &server_id, pane_id).await?;
+    }
+    let sid = state
+        .terminals
+        .open_session(app, &state.ssh_pool, &server_id, cols, rows, Some(&command))
+        .await?;
+    state.db.log_audit(
+        Some(&server_id),
+        "tmux.attach",
+        &session_id,
+        "ok",
+        "Opened terminal attached to tmux session",
+    );
+    Ok(sid)
+}
+
 // --- SSH Local Port Forwarding (DB / Private Service Tunnels) ---
 
 #[tauri::command]
@@ -2620,6 +3024,19 @@ fn local_display_path(path: &std::path::Path) -> String {
     path.into_owned()
 }
 
+#[test]
+fn local_directory_size_sums_nested_files() {
+    let dir = std::env::temp_dir().join(format!(
+        "hostdeck_dir_size_{}",
+        uuid::Uuid::new_v4()
+    ));
+    std::fs::create_dir_all(dir.join("nested")).unwrap();
+    std::fs::write(dir.join("a.bin"), vec![1u8; 100]).unwrap();
+    std::fs::write(dir.join("nested/b.bin"), vec![2u8; 250]).unwrap();
+    assert_eq!(local_directory_size(&dir), 350);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[cfg(all(test, windows))]
 #[test]
 fn windows_drive_roots_and_share_paths() {
@@ -2684,6 +3101,61 @@ pub async fn local_list_dir(
         parent: canonical.parent().map(local_display_path),
         entries,
     })
+}
+
+fn local_directory_size(root: &std::path::Path) -> u64 {
+    let mut total = 0u64;
+    let mut stack = vec![(root.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > 64 {
+            continue;
+        }
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            let meta = match std::fs::symlink_metadata(entry.path()) {
+                Ok(meta) => meta,
+                Err(_) => continue,
+            };
+            let file_type = meta.file_type();
+            if file_type.is_symlink() {
+                continue;
+            }
+            if file_type.is_dir() {
+                stack.push((entry.path(), depth + 1));
+            } else if file_type.is_file() {
+                total = total.saturating_add(meta.len());
+            }
+        }
+    }
+    total
+}
+
+#[tauri::command]
+pub async fn local_dir_sizes(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> AppResult<Vec<DirSizeEntry>> {
+    let _ = state.vault.get_key()?;
+    tokio::task::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .map(|path| {
+                let target = std::path::Path::new(&path);
+                let size = match std::fs::symlink_metadata(target) {
+                    Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {
+                        Some(local_directory_size(target))
+                    }
+                    _ => None,
+                };
+                DirSizeEntry { path, size }
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|err| AppError::Io(format!("Local folder size scan failed: {err}")))
 }
 
 #[tauri::command]

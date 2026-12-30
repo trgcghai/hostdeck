@@ -86,12 +86,337 @@ struct MockSysState {
 }
 
 #[derive(Clone)]
+struct MockTmuxPane {
+    id: String,
+    index: u32,
+    title: String,
+    current_command: String,
+    active: bool,
+    width: u32,
+    height: u32,
+    pid: u32,
+    lines: Vec<String>,
+}
+
+#[derive(Clone)]
+struct MockTmuxWindow {
+    id: String,
+    index: u32,
+    name: String,
+    active: bool,
+    panes: Vec<MockTmuxPane>,
+}
+
+#[derive(Clone)]
+struct MockTmuxSession {
+    id: String,
+    name: String,
+    attached: u32,
+    created: i64,
+    activity: i64,
+    windows: Vec<MockTmuxWindow>,
+}
+
+struct MockTmuxState {
+    sessions: Vec<MockTmuxSession>,
+    next_session_id: u32,
+    next_window_id: u32,
+    next_pane_id: u32,
+    next_pid: u32,
+}
+
+impl MockTmuxState {
+    fn new() -> Self {
+        let now = Utc::now().timestamp();
+        Self {
+            sessions: vec![
+                MockTmuxSession {
+                    id: "$0".into(),
+                    name: "web-app".into(),
+                    attached: 0,
+                    created: now - 86_400,
+                    activity: now - 120,
+                    windows: vec![
+                        MockTmuxWindow {
+                            id: "@0".into(),
+                            index: 0,
+                            name: "dev".into(),
+                            active: true,
+                            panes: vec![MockTmuxPane {
+                                id: "%0".into(),
+                                index: 0,
+                                title: "web-app-dev".into(),
+                                current_command: "node".into(),
+                                active: true,
+                                width: 120,
+                                height: 36,
+                                pid: 1690,
+                                lines: vec![
+                                    "\x1b[1;32m$ npm run dev\x1b[0m".into(),
+                                    "  \x1b[32m✓\x1b[0m ready - started server on 0.0.0.0:3000, url: http://localhost:3000".into(),
+                                    "  compiling / ...".into(),
+                                    "  \x1b[36mcompiled\x1b[0m / in 420ms".into(),
+                                    "\x1b[90mGET / 200 in 18ms\x1b[0m".into(),
+                                    "\x1b[33mGET /api/orders 200 in 34ms\x1b[0m".into(),
+                                    "\x1b[90mGET /api/health 200 in 2ms\x1b[0m".into(),
+                                ],
+                            }],
+                        },
+                        MockTmuxWindow {
+                            id: "@1".into(),
+                            index: 1,
+                            name: "logs".into(),
+                            active: false,
+                            panes: vec![MockTmuxPane {
+                                id: "%1".into(),
+                                index: 0,
+                                title: "app-logs".into(),
+                                current_command: "tail".into(),
+                                active: true,
+                                width: 120,
+                                height: 36,
+                                pid: 1712,
+                                lines: vec![
+                                    "2026-12-29 09:12:01 GET /api/health 200 2ms".into(),
+                                    "2026-12-29 09:12:04 POST /api/orders 201 34ms".into(),
+                                ],
+                            }],
+                        },
+                    ],
+                },
+                MockTmuxSession {
+                    id: "$1".into(),
+                    name: "ops".into(),
+                    attached: 1,
+                    created: now - 4_200,
+                    activity: now - 30,
+                    windows: vec![MockTmuxWindow {
+                        id: "@2".into(),
+                        index: 0,
+                        name: "shell".into(),
+                        active: true,
+                        panes: vec![MockTmuxPane {
+                            id: "%2".into(),
+                            index: 0,
+                            title: "ops-shell".into(),
+                            current_command: "bash".into(),
+                            active: true,
+                            width: 110,
+                            height: 38,
+                            pid: 1730,
+                            lines: vec![
+                                "root@demo-ubuntu-sg01:~# uptime".into(),
+                                " 09:20:00 up 5 days, 0:14,  1 user,  load average: 0.52, 0.44, 0.36".into(),
+                            ],
+                        }],
+                    }],
+                },
+            ],
+            next_session_id: 2,
+            next_window_id: 3,
+            next_pane_id: 3,
+            next_pid: 1800,
+        }
+    }
+
+    fn find_session_idx(&self, target: &str) -> Option<usize> {
+        let target = target.trim().trim_start_matches('=');
+        self.sessions
+            .iter()
+            .position(|session| session.id == target || session.name == target)
+    }
+
+    fn find_pane_mut(&mut self, target: &str) -> Option<&mut MockTmuxPane> {
+        let target = target.trim();
+        self.sessions
+            .iter_mut()
+            .flat_map(|session| session.windows.iter_mut())
+            .flat_map(|window| window.panes.iter_mut())
+            .find(|pane| pane.id == target)
+    }
+
+    fn find_window_location(&self, target: &str) -> Option<(usize, usize)> {
+        let target = target.trim();
+        for (si, session) in self.sessions.iter().enumerate() {
+            for (wi, window) in session.windows.iter().enumerate() {
+                if window.id == target {
+                    return Some((si, wi));
+                }
+            }
+        }
+        None
+    }
+
+    fn find_pane_location(&self, target: &str) -> Option<(usize, usize, usize)> {
+        let target = target.trim();
+        for (si, session) in self.sessions.iter().enumerate() {
+            for (wi, window) in session.windows.iter().enumerate() {
+                for (pi, pane) in window.panes.iter().enumerate() {
+                    if pane.id == target {
+                        return Some((si, wi, pi));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn normalize_state(&mut self) {
+        for session in &mut self.sessions {
+            session.windows.retain(|window| !window.panes.is_empty());
+        }
+        self.sessions.retain(|session| !session.windows.is_empty());
+        for session in &mut self.sessions {
+            if !session.windows.iter().any(|window| window.active) {
+                if let Some(first) = session.windows.first_mut() {
+                    first.active = true;
+                }
+            }
+            for window in &mut session.windows {
+                if !window.panes.iter().any(|pane| pane.active) {
+                    if let Some(first) = window.panes.first_mut() {
+                        first.active = true;
+                    }
+                }
+            }
+        }
+    }
+
+    fn render_overview(&self) -> String {
+        let mut out =
+            String::from("__HOSTDECK_TMUX_VERSION__\ntmux 3.4\n__HOSTDECK_TMUX_SESSIONS__\n");
+        for session in &self.sessions {
+            out.push_str(&format!(
+                "{}|~|{}|~|{}|~|{}|~|{}\n",
+                session.id,
+                session.name,
+                session.attached,
+                session.created,
+                session.activity
+            ));
+        }
+        out.push_str("__HOSTDECK_TMUX_WINDOWS__\n");
+        for session in &self.sessions {
+            for window in &session.windows {
+                out.push_str(&format!(
+                    "{}|~|{}|~|{}|~|{}|~|{}\n",
+                    session.id,
+                    window.id,
+                    window.index,
+                    window.name,
+                    u8::from(window.active),
+                ));
+            }
+        }
+        out.push_str("__HOSTDECK_TMUX_PANES__\n");
+        for session in &self.sessions {
+            for window in &session.windows {
+                for pane in &window.panes {
+                    out.push_str(&format!(
+                        "{}|~|{}|~|{}|~|{}|~|{}|~|{}|~|{}|~|{}|~|{}\n",
+                        window.id,
+                        pane.id,
+                        pane.index,
+                        pane.title,
+                        pane.current_command,
+                        u8::from(pane.active),
+                        pane.width,
+                        pane.height,
+                        pane.pid,
+                    ));
+                }
+            }
+        }
+        out
+    }
+}
+
+fn unquote_shell_arg(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.len() >= 2 && trimmed.starts_with('\'') && trimmed.ends_with('\'') {
+        trimmed[1..trimmed.len() - 1].replace("'\"'\"'", "'")
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn tmux_arg(args: &[&str], flag: &str) -> Option<String> {
+    args.windows(2)
+        .find(|pair| pair[0] == flag)
+        .map(|pair| unquote_shell_arg(pair[1]))
+}
+
+/// Parses one shell word (single/double quoted or bare) and returns the
+/// decoded value plus the unconsumed remainder.
+fn split_shell_word(input: &str) -> Option<(String, String)> {
+    let mut out = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut end = 0usize;
+    let mut any = false;
+    for (idx, ch) in input.char_indices() {
+        if in_single {
+            if ch == '\'' {
+                in_single = false;
+            } else {
+                out.push(ch);
+            }
+            any = true;
+            end = idx + ch.len_utf8();
+        } else if in_double {
+            if ch == '"' {
+                in_double = false;
+            } else {
+                out.push(ch);
+            }
+            any = true;
+            end = idx + ch.len_utf8();
+        } else if ch == '\'' {
+            in_single = true;
+            any = true;
+            end = idx + 1;
+        } else if ch == '"' {
+            in_double = true;
+            any = true;
+            end = idx + 1;
+        } else if ch.is_whitespace() {
+            break;
+        } else {
+            out.push(ch);
+            any = true;
+            end = idx + ch.len_utf8();
+        }
+    }
+    if !any {
+        return None;
+    }
+    let rest = input.get(end..).unwrap_or("").trim_start().to_string();
+    Some((out, rest))
+}
+
+fn tmux_flag_value(trimmed: &str, flag: &str) -> Option<String> {
+    let (_, after) = trimmed.split_once(flag)?;
+    split_shell_word(after.trim_start()).map(|(value, _)| value)
+}
+
+/// Splits out the token following `flag` and returns the remaining command
+/// text. Used for commands whose final argument may contain spaces.
+fn tmux_arg_and_rest(trimmed: &str, flag: &str) -> Option<(String, String)> {
+    let (_, after) = trimmed.split_once(flag)?;
+    let after = after.trim_start();
+    let cut = after.find(char::is_whitespace)?;
+    let (token, rest) = after.split_at(cut);
+    Some((unquote_shell_arg(token), rest.trim().to_string()))
+}
+
+#[derive(Clone)]
 struct MockVpsState {
     started_at: Instant,
     vfs: Arc<StdMutex<BTreeMap<String, VfsNode>>>,
     cpu_ticks: Arc<StdMutex<[u64; 4]>>,
     net_bytes: Arc<StdMutex<(u64, u64)>>,
     sys: Arc<StdMutex<MockSysState>>,
+    tmux: Arc<StdMutex<MockTmuxState>>,
 }
 
 impl MockVpsState {
@@ -109,11 +434,15 @@ impl MockVpsState {
             "/opt",
             "/opt/nodepilot-demo",
             "/opt/stacks",
+            "/srv",
+            "/srv/analytics api",
             "/var",
             "/var/backups",
             "/var/backups/nodepilot",
             "/var/log",
             "/var/log/nginx",
+            "/var/www",
+            "/var/www/shop",
             "/root",
             "/home",
             "/tmp",
@@ -155,6 +484,36 @@ impl MockVpsState {
                 "/opt/nodepilot-demo/.env",
                 0o600,
                 "NODE_ENV=production\nPORT=8080\nDATABASE_URL=postgres://app:changeme@postgres:5432/app\nREDIS_URL=redis://redis:6379\nLOG_LEVEL=info\n",
+            ),
+            (
+                "/var/www/shop/package.json",
+                0o644,
+                "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"node server.js\"\n  }\n}\n",
+            ),
+            (
+                "/var/www/shop/Dockerfile",
+                0o644,
+                "FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nCMD [\"node\", \"server.js\"]\n",
+            ),
+            (
+                "/var/www/shop/.env",
+                0o600,
+                "NODE_ENV=production\nPORT=3000\nAPP_NAME=\"Shop Frontend\"\nDATABASE_URL=postgres://shop:supersecret@db:5432/shop\nSESSION_SECRET=change-me-in-production\nSTRIPE_API_KEY=sk_test_demo\n",
+            ),
+            (
+                "/var/www/shop/.env.example",
+                0o644,
+                "NODE_ENV=development\nPORT=3000\nAPP_NAME=\"Shop Frontend\"\nDATABASE_URL=postgres://shop:changeme@localhost:5432/shop\nSESSION_SECRET=replace-me\nSTRIPE_API_KEY=sk_test_xxx\n",
+            ),
+            (
+                "/srv/analytics api/pyproject.toml",
+                0o644,
+                "[project]\nname = \"analytics-api\"\nversion = \"0.1.0\"\n",
+            ),
+            (
+                "/srv/analytics api/.env",
+                0o600,
+                "export PYTHONUNBUFFERED=1\nLOG_LEVEL=info\nAPI_TOKEN=demo-analytics-token\n# worker settings\nMAX_WORKERS=4 # concurrency cap\n",
             ),
             (
                 "/var/log/syslog",
@@ -293,6 +652,7 @@ impl MockVpsState {
             cpu_ticks: Arc::new(StdMutex::new([12000, 11000, 9500, 10200])),
             net_bytes: Arc::new(StdMutex::new((1_420_000_000, 890_000_000))),
             sys: Arc::new(StdMutex::new(sys)),
+            tmux: Arc::new(StdMutex::new(MockTmuxState::new())),
         }
     }
 
@@ -409,13 +769,452 @@ tcp   LISTEN 0      511    127.0.0.1:6379      0.0.0.0:*         users:((\"redis
 udp   UNCONN 0      0      0.0.0.0:51820       0.0.0.0:*         users:((\"wireguard\",pid=310,fd=4))\n".to_string()
     }
 
+    fn execute_tmux(&self, trimmed: &str, args: &[&str]) -> (String, u32) {
+        if args.first() == Some(&"-V") {
+            return ("tmux 3.4\n".into(), 0);
+        }
+        let sub = args.first().copied().unwrap_or("");
+        let mut state = self.tmux.lock().unwrap_or_else(|e| e.into_inner());
+        match sub {
+            "list-sessions" | "ls" => {
+                let out: String = state
+                    .sessions
+                    .iter()
+                    .map(|s| {
+                        format!(
+                            "{}|~|{}|~|{}|~|{}|~|{}\n",
+                            s.id, s.name, s.attached, s.created, s.activity
+                        )
+                    })
+                    .collect();
+                (out, 0)
+            }
+            "list-windows" | "lsw" => {
+                let mut out = String::new();
+                for session in &state.sessions {
+                    for window in &session.windows {
+                        out.push_str(&format!(
+                            "{}|~|{}|~|{}|~|{}|~|{}\n",
+                            session.id,
+                            window.id,
+                            window.index,
+                            window.name,
+                            u8::from(window.active)
+                        ));
+                    }
+                }
+                (out, 0)
+            }
+            "list-panes" | "lsp" => {
+                let mut out = String::new();
+                for session in &state.sessions {
+                    for window in &session.windows {
+                        for pane in &window.panes {
+                            out.push_str(&format!(
+                                "{}|~|{}|~|{}|~|{}|~|{}|~|{}|~|{}|~|{}|~|{}\n",
+                                window.id,
+                                pane.id,
+                                pane.index,
+                                pane.title,
+                                pane.current_command,
+                                u8::from(pane.active),
+                                pane.width,
+                                pane.height,
+                                pane.pid
+                            ));
+                        }
+                    }
+                }
+                (out, 0)
+            }
+            "new-session" | "new" => {
+                let Some(name) = tmux_arg(args, "-s") else {
+                    return ("usage: tmux new-session -d -s <name>\n".into(), 1);
+                };
+                if state.sessions.iter().any(|s| s.name == name) {
+                    return (format!("duplicate session: {name}\n"), 1);
+                }
+                let session_id = format!("${}", state.next_session_id);
+                let window_id = format!("@{}", state.next_window_id);
+                let pane_id = format!("%{}", state.next_pane_id);
+                let pid = state.next_pid;
+                state.next_session_id += 1;
+                state.next_window_id += 1;
+                state.next_pane_id += 1;
+                state.next_pid += 1;
+                let now = Utc::now().timestamp();
+                let start_dir = tmux_arg(args, "-c").unwrap_or_else(|| "/root".into());
+                let prompt_dir = if start_dir == "/root" {
+                    "~"
+                } else {
+                    start_dir.as_str()
+                };
+                state.sessions.push(MockTmuxSession {
+                    id: session_id,
+                    name: name.clone(),
+                    attached: 0,
+                    created: now,
+                    activity: now,
+                    windows: vec![MockTmuxWindow {
+                        id: window_id,
+                        index: 0,
+                        name: "main".into(),
+                        active: true,
+                        panes: vec![MockTmuxPane {
+                            id: pane_id,
+                            index: 0,
+                            title: name,
+                            current_command: "bash".into(),
+                            active: true,
+                            width: 120,
+                            height: 34,
+                            pid,
+                            lines: vec![format!("root@demo-ubuntu-sg01:{prompt_dir}# ")],
+                        }],
+                    }],
+                });
+                (String::new(), 0)
+            }
+            "rename-session" | "rename" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux rename-session -t <target> <name>\n".into(), 1);
+                };
+                let new_name = args
+                    .last()
+                    .map(|arg| unquote_shell_arg(arg))
+                    .unwrap_or_default();
+                let Some(idx) = state.find_session_idx(&target) else {
+                    return (format!("can't find session: {target}\n"), 1);
+                };
+                if new_name.is_empty() {
+                    return ("usage: tmux rename-session -t <target> <name>\n".into(), 1);
+                }
+                if state
+                    .sessions
+                    .iter()
+                    .enumerate()
+                    .any(|(i, session)| i != idx && session.name == new_name)
+                {
+                    return (format!("duplicate session: {new_name}\n"), 1);
+                }
+                state.sessions[idx].name = new_name;
+                (String::new(), 0)
+            }
+            "kill-session" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux kill-session -t <target>\n".into(), 1);
+                };
+                match state.find_session_idx(&target) {
+                    Some(idx) => {
+                        state.sessions.remove(idx);
+                        (String::new(), 0)
+                    }
+                    None => (format!("can't find session: {target}\n"), 1),
+                }
+            }
+            "new-window" | "neww" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux new-window -t <session>\n".into(), 1);
+                };
+                let Some(si) = state.find_session_idx(&target) else {
+                    return (format!("can't find session: {target}\n"), 1);
+                };
+                let window_id = format!("@{}", state.next_window_id);
+                let pane_id = format!("%{}", state.next_pane_id);
+                let pid = state.next_pid;
+                state.next_window_id += 1;
+                state.next_pane_id += 1;
+                state.next_pid += 1;
+                let name = tmux_flag_value(trimmed, "-n")
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or_else(|| "main".into());
+                let start_dir =
+                    tmux_flag_value(trimmed, "-c").unwrap_or_else(|| "/root".into());
+                let prompt_dir = if start_dir == "/root" {
+                    "~"
+                } else {
+                    start_dir.as_str()
+                };
+                let next_index = {
+                    let windows = &state.sessions[si].windows;
+                    let mut index = 0u32;
+                    while windows.iter().any(|window| window.index == index) {
+                        index += 1;
+                    }
+                    index
+                };
+                let session = &mut state.sessions[si];
+                for window in &mut session.windows {
+                    window.active = false;
+                }
+                session.activity = Utc::now().timestamp();
+                session.windows.push(MockTmuxWindow {
+                    id: window_id,
+                    index: next_index,
+                    name: name.clone(),
+                    active: true,
+                    panes: vec![MockTmuxPane {
+                        id: pane_id,
+                        index: 0,
+                        title: name,
+                        current_command: "bash".into(),
+                        active: true,
+                        width: 120,
+                        height: 34,
+                        pid,
+                        lines: vec![format!("root@demo-ubuntu-sg01:{prompt_dir}# ")],
+                    }],
+                });
+                (String::new(), 0)
+            }
+            "rename-window" | "renamew" => {
+                let Some((target, rest)) = tmux_arg_and_rest(trimmed, "-t") else {
+                    return ("usage: tmux rename-window -t <window> <name>\n".into(), 1);
+                };
+                let new_name = unquote_shell_arg(&rest);
+                if new_name.is_empty() {
+                    return ("usage: tmux rename-window -t <window> <name>\n".into(), 1);
+                }
+                let Some((si, wi)) = state.find_window_location(&target) else {
+                    return (format!("can't find window: {target}\n"), 1);
+                };
+                state.sessions[si].windows[wi].name = new_name;
+                state.sessions[si].activity = Utc::now().timestamp();
+                (String::new(), 0)
+            }
+            "kill-window" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux kill-window -t <window>\n".into(), 1);
+                };
+                let Some((si, wi)) = state.find_window_location(&target) else {
+                    return (format!("can't find window: {target}\n"), 1);
+                };
+                state.sessions[si].windows.remove(wi);
+                state.normalize_state();
+                (String::new(), 0)
+            }
+            "split-window" | "splitw" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux split-window [-h|-v] -t <pane>\n".into(), 1);
+                };
+                let horizontal = args.contains(&"-h");
+                let vertical = args.contains(&"-v");
+                if !horizontal && !vertical {
+                    return ("usage: tmux split-window [-h|-v] -t <pane>\n".into(), 1);
+                }
+                let Some((si, wi, pi)) = state.find_pane_location(&target) else {
+                    return (format!("can't find pane: {target}\n"), 1);
+                };
+                let pane_id = format!("%{}", state.next_pane_id);
+                let pid = state.next_pid;
+                state.next_pane_id += 1;
+                state.next_pid += 1;
+                let (width, height) = {
+                    let pane = &state.sessions[si].windows[wi].panes[pi];
+                    (pane.width, pane.height)
+                };
+                let (new_w, new_h) = if horizontal {
+                    ((width / 2).max(20), height)
+                } else {
+                    (width, (height / 2).max(5))
+                };
+                let next_index = state.sessions[si].windows[wi]
+                    .panes
+                    .iter()
+                    .map(|pane| pane.index)
+                    .max()
+                    .unwrap_or(0)
+                    + 1;
+                let window = &mut state.sessions[si].windows[wi];
+                for pane in &mut window.panes {
+                    pane.active = false;
+                }
+                window.panes.push(MockTmuxPane {
+                    id: pane_id,
+                    index: next_index,
+                    title: "shell".into(),
+                    current_command: "bash".into(),
+                    active: true,
+                    width: new_w,
+                    height: new_h,
+                    pid,
+                    lines: vec!["root@demo-ubuntu-sg01:~# ".into()],
+                });
+                state.sessions[si].activity = Utc::now().timestamp();
+                (String::new(), 0)
+            }
+            "kill-pane" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux kill-pane -t <pane>\n".into(), 1);
+                };
+                let Some((si, wi, pi)) = state.find_pane_location(&target) else {
+                    return (format!("can't find pane: {target}\n"), 1);
+                };
+                state.sessions[si].windows[wi].panes.remove(pi);
+                state.normalize_state();
+                (String::new(), 0)
+            }
+            "select-window" | "selectw" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux select-window -t <window>\n".into(), 1);
+                };
+                let Some((si, wi)) = state.find_window_location(&target) else {
+                    return (format!("can't find window: {target}\n"), 1);
+                };
+                let session = &mut state.sessions[si];
+                for (index, window) in session.windows.iter_mut().enumerate() {
+                    window.active = index == wi;
+                }
+                session.activity = Utc::now().timestamp();
+                (String::new(), 0)
+            }
+            "select-pane" | "selectp" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux select-pane -t <pane>\n".into(), 1);
+                };
+                let Some((si, wi, pi)) = state.find_pane_location(&target) else {
+                    return (format!("can't find pane: {target}\n"), 1);
+                };
+                let session = &mut state.sessions[si];
+                for (window_index, window) in session.windows.iter_mut().enumerate() {
+                    window.active = window_index == wi;
+                    if window_index == wi {
+                        for (pane_index, pane) in window.panes.iter_mut().enumerate() {
+                            pane.active = pane_index == pi;
+                        }
+                    }
+                }
+                session.activity = Utc::now().timestamp();
+                (String::new(), 0)
+            }
+            "capture-pane" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux capture-pane -p -t <pane>\n".into(), 1);
+                };
+                let limit = args
+                    .windows(2)
+                    .find(|pair| pair[0] == "-S")
+                    .and_then(|pair| pair[1].trim_start_matches('-').parse::<usize>().ok())
+                    .unwrap_or(200);
+                let Some(pane) = state.find_pane_mut(&target) else {
+                    return (format!("can't find pane: {target}\n"), 1);
+                };
+                let start = pane.lines.len().saturating_sub(limit);
+                let mut out = pane.lines[start..].join("\n");
+                if !out.is_empty() {
+                    out.push('\n');
+                }
+                (out, 0)
+            }
+            "send-keys" => {
+                let Some(target) = tmux_arg(args, "-t") else {
+                    return ("usage: tmux send-keys -t <pane> <keys>\n".into(), 1);
+                };
+                if trimmed.contains(" -l -- ") {
+                    let literal = trimmed
+                        .split_once(" -l -- ")
+                        .map(|(_, rest)| unquote_shell_arg(rest))
+                        .unwrap_or_default();
+                    let Some(pane) = state.find_pane_mut(&target) else {
+                        return (format!("can't find pane: {target}\n"), 1);
+                    };
+                    pane.lines.push(literal);
+                    if pane.lines.len() > 500 {
+                        let overflow = pane.lines.len() - 500;
+                        pane.lines.drain(..overflow);
+                    }
+                    (String::new(), 0)
+                } else if state.find_pane_mut(&target).is_some() {
+                    (String::new(), 0)
+                } else {
+                    (format!("can't find pane: {target}\n"), 1)
+                }
+            }
+            "attach-session" | "attach" | "a" => {
+                let target = tmux_arg(args, "-t").unwrap_or_default();
+                match state.find_session_idx(&target) {
+                    Some(idx) => {
+                        state.sessions[idx].attached += 1;
+                        let name = state.sessions[idx].name.clone();
+                        (format!("Attached to tmux session {name} ({target})\n"), 0)
+                    }
+                    None => (format!("can't find session: {target}\n"), 1),
+                }
+            }
+            _ => (format!("tmux: unknown command: {sub}\n"), 1),
+        }
+    }
+
+    fn render_env_scan_output(&self) -> String {
+        use crate::modules::env_manager::{
+            PATHS_MARKER, PRUNE_DIRS, PROJECT_MARKERS, ROOTS_MARKER, SCAN_ROOTS,
+        };
+
+        let vfs = self.vfs.lock().unwrap_or_else(|e| e.into_inner());
+        let existing_roots: Vec<&str> = SCAN_ROOTS
+            .iter()
+            .copied()
+            .filter(|root| vfs.get(*root).is_some_and(|node| node.is_dir))
+            .collect();
+
+        let mut out = String::new();
+        out.push_str(ROOTS_MARKER);
+        out.push('\0');
+        for root in &existing_roots {
+            out.push_str(root);
+            out.push('\0');
+        }
+        out.push_str(PATHS_MARKER);
+        out.push('\0');
+
+        for (path, node) in vfs.iter() {
+            if node.is_dir || !path.starts_with('/') {
+                continue;
+            }
+            let Some(root) = existing_roots
+                .iter()
+                .copied()
+                .find(|root| path.starts_with(&format!("{root}/")))
+            else {
+                continue;
+            };
+            let prefix = format!("{root}/");
+            let Some(relative) = path.strip_prefix(prefix.as_str()) else {
+                continue;
+            };
+            let parts: Vec<&str> = relative.split('/').collect();
+            if parts.is_empty() || parts.len() > 5 {
+                continue;
+            }
+            if parts[..parts.len() - 1]
+                .iter()
+                .any(|part| PRUNE_DIRS.contains(part))
+            {
+                continue;
+            }
+            let name = *parts.last().unwrap_or(&"");
+            if name.starts_with(".env") || PROJECT_MARKERS.contains(&name) {
+                out.push_str(path);
+                out.push('\0');
+            }
+        }
+        out
+    }
+
     fn execute_shell_cmd(&self, cmd: &str, cwd: &mut String) -> (String, u32) {
         let trimmed = cmd.trim();
         if trimmed.is_empty() {
             return (String::new(), 0);
         }
+        if trimmed.contains("__HOSTDECK_ENV_ROOTS__") && trimmed.contains("__HOSTDECK_ENV_PATHS__") {
+            return (self.render_env_scan_output(), 0);
+        }
         if trimmed.contains("===HOSTNAME===") && trimmed.contains("===STAT===") {
             return (self.generate_metrics_output(), 0);
+        }
+        if trimmed.contains("__HOSTDECK_TMUX_VERSION__") {
+            let tmux = self.tmux.lock().unwrap_or_else(|e| e.into_inner());
+            return (tmux.render_overview(), 0);
         }
         if trimmed.contains("PRETTY_NAME") && trimmed.contains("/etc/os-release") {
             return ("Ubuntu 24.04.2 LTS (NodePilot Demo)\n".into(), 0);
@@ -964,6 +1763,22 @@ udp   UNCONN 0      0      0.0.0.0:51820       0.0.0.0:*         users:((\"wireg
                 (sys.crontab.clone(), 0)
             }
             "du" => {
+                if let Some(rest) = trimmed.strip_prefix("du -sk -- ") {
+                    let vfs = self.vfs.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut out = String::new();
+                    let mut remaining = rest.trim().to_string();
+                    while let Some((path, next)) = split_shell_word(&remaining) {
+                        if let Some(size) = mock_dir_size_bytes(&vfs, &path) {
+                            let kb = (size + 1023) / 1024;
+                            out.push_str(&format!("{kb}\t{path}\n"));
+                        }
+                        if next.is_empty() {
+                            break;
+                        }
+                        remaining = next;
+                    }
+                    return (out, 0);
+                }
                 let target = trimmed
                     .split(" -- ")
                     .nth(1)
@@ -1249,6 +2064,7 @@ udp   UNCONN 0      0      0.0.0.0:51820       0.0.0.0:*         users:((\"wireg
                     None => (format!("cat: {file_arg}: No such file or directory\n"), 1),
                 }
             }
+            "tmux" => self.execute_tmux(trimmed, args),
             "docker" => {
                 let sub = args.first().copied().unwrap_or("");
                 let target = args
@@ -1382,6 +2198,25 @@ udp   UNCONN 0      0      0.0.0.0:51820       0.0.0.0:*         users:((\"wireg
             }
         }
     }
+}
+
+fn mock_dir_size_bytes(vfs: &BTreeMap<String, VfsNode>, path: &str) -> Option<u64> {
+    let node = vfs.get(path)?;
+    if !node.is_dir {
+        return None;
+    }
+    let prefix = if path == "/" {
+        "/".to_string()
+    } else {
+        format!("{path}/")
+    };
+    let mut total = 0u64;
+    for (entry_path, entry) in vfs {
+        if !entry.is_dir && entry_path.starts_with(&prefix) {
+            total = total.saturating_add(entry.content.len() as u64);
+        }
+    }
+    Some(total)
 }
 
 fn parent_dir(path: &str) -> String {

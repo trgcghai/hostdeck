@@ -33,6 +33,7 @@ impl TerminalManager {
         server_id: &str,
         cols: u32,
         rows: u32,
+        command: Option<&str>,
     ) -> AppResult<String> {
         let handle_arc = pool.get_handle(server_id).await?;
         let channel = {
@@ -48,10 +49,17 @@ impl TerminalManager {
             .await
             .map_err(|e| AppError::Ssh(format!("PTY request failed: {e}")))?;
 
-        channel
-            .request_shell(true)
-            .await
-            .map_err(|e| AppError::Ssh(format!("Shell request failed: {e}")))?;
+        if let Some(command) = command {
+            channel
+                .exec(true, command)
+                .await
+                .map_err(|e| AppError::Ssh(format!("Command request failed: {e}")))?;
+        } else {
+            channel
+                .request_shell(true)
+                .await
+                .map_err(|e| AppError::Ssh(format!("Shell request failed: {e}")))?;
+        }
 
         let (mut reader, writer) = channel.split();
         let session_id = Uuid::new_v4().to_string();

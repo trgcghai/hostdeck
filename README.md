@@ -34,10 +34,19 @@ Desktop Linux VPS manager for Windows. Runs locally with no cloud sync and no re
 
 ### Dual-Pane SFTP, Inline Editor & Time Machine
 - Side-by-side Windows and VPS file browsers, drag-and-drop file/folder uploads from Explorer, downloads, `chmod`, and hidden file toggle.
+- Folder sizes are calculated in the background for both local and VPS panes, so disk-heavy directories are easy to spot.
 - Click config files to edit them directly inside the app.
 - Automatically snapshots the previous version before every save so you can diff and roll back in one click.
 
 ![SFTP File Manager](docs/screenshots/03-sftp-files.png)
+
+### `.env` Manager
+- Scans `/var/www`, `/opt`, `/srv`, `/root`, `/home`, and `/app` to discover projects (Node, Python, PHP, Go, Rust, Docker) and their `.env*` files, with cached instant display and 60-second auto-refresh while visible.
+- Shows parsed key/value entries with line numbers, search, secret masking with per-row reveal and copy-value buttons, plus inline parser warnings for duplicate keys or invalid lines.
+- Raw Monaco editing with unsaved-change confirmation, hash-based conflict detection with a Reload action, read-only enforcement from Files access settings, and automatic Time Machine backups before saving.
+- Create blank env files or duplicate from an existing env file, rename files, and delete with confirmation after saving a Time Machine backup.
+- Compare env files to spot matching, missing, extra, and empty keys; browse Time Machine snapshots with a diff view and restore in one click.
+- Search key names across all scanned projects (locations only—values remain masked), and get a restart reminder after saving changes.
 
 ### Docker & Docker Compose
 - Manage containers (start, stop, restart, remove, CPU/RAM stats), images (pull, remove, prune), volumes, networks, and Compose stacks.
@@ -56,6 +65,14 @@ Desktop Linux VPS manager for Windows. Runs locally with no cloud sync and no re
 - **Systemd & Logs**: Control Linux services, view unit files (`systemctl cat`), and query/filter `journalctl` logs.
 
 ![PM2 Manager](docs/screenshots/07-pm2.png)
+
+### Tmux Session Manager
+- Detects `tmux` on the VPS and lists sessions, windows, and panes with attached client count and relative created/active times.
+- Create, rename, or kill sessions; create, rename, or kill windows; split or kill panes; and switch the active window or pane.
+- Attach from a session, or double-click a pane to open a terminal tab directly on that window/pane. Detaching keeps the session running on the VPS.
+- Live pane preview (`capture-pane -e` with ANSI colors) refreshed every 2.5s, with pause/resume, line filter, copy output, and scroll-to-bottom.
+- Send text or multi-line commands with per-pane input history, plus a special-keys toolbar (Esc, Ctrl+C, Ctrl+D, Tab, Backspace, arrows, Enter).
+- Sessions are scoped to the SSH user and the default tmux socket; tmux and permission errors are surfaced in the UI.
 
 ### Open Ports & SSH Local Port Forwarding
 - Scans listening TCP/UDP sockets (`ss -tulpn`), flags public `0.0.0.0` vs local `127.0.0.1` bindings, and checks UFW rule status.
@@ -182,7 +199,7 @@ npm install
 # 2. Run in development mode
 npm run tauri:dev
 
-# 3. Run Rust test suite (18 tests: Vault, SSH, PM2, MCP Server, Command Guard, E2E)
+# 3. Run Rust test suite (40 tests: Vault, SSH, tmux, PM2, MCP Server, Command Guard, E2E)
 cd src-tauri
 cargo test
 

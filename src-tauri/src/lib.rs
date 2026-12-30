@@ -150,6 +150,7 @@ pub fn run() {
             commands::terminal_resize,
             commands::terminal_close,
             commands::sftp_list_dir,
+            commands::sftp_dir_sizes,
             commands::sftp_read_file,
             commands::sftp_read_file_base64,
             commands::sftp_write_file,
@@ -160,6 +161,13 @@ pub fn run() {
             commands::sftp_upload_file,
             commands::sftp_upload_path,
             commands::sftp_download_file,
+            commands::env_scan_projects,
+            commands::env_read_file,
+            commands::env_save_file,
+            commands::env_create_file,
+            commands::env_rename_file,
+            commands::env_delete_file,
+            commands::env_search_keys,
             commands::list_config_backups,
             commands::restore_config_backup,
             commands::list_snippets,
@@ -266,6 +274,21 @@ pub fn run() {
             commands::pm2_get_overview,
             commands::pm2_control_process,
             commands::pm2_get_logs,
+            commands::tmux_overview,
+            commands::tmux_create_session,
+            commands::tmux_rename_session,
+            commands::tmux_kill_session,
+            commands::tmux_new_window,
+            commands::tmux_rename_window,
+            commands::tmux_kill_window,
+            commands::tmux_split_pane,
+            commands::tmux_kill_pane,
+            commands::tmux_select_window,
+            commands::tmux_select_pane,
+            commands::tmux_send_key,
+            commands::tmux_capture_pane,
+            commands::tmux_send_keys,
+            commands::tmux_attach,
             commands::tunnel_list,
             commands::tunnel_start,
             commands::tunnel_stop,
@@ -286,6 +309,7 @@ pub fn run() {
             commands::vault_import_backup,
             commands::local_list_drives,
             commands::local_list_dir,
+            commands::local_dir_sizes,
             commands::local_read_file,
             commands::local_write_file,
             commands::local_read_file_base64,
@@ -420,6 +444,24 @@ mod integration_tests {
             .await
             .expect("sftp list /etc/nginx");
         assert!(entries.iter().any(|e| e.name == "nginx.conf"));
+
+        let dir_sizes = sftp::remote_dir_sizes(
+            &pool,
+            &server_id,
+            &["/etc".to_string(), "relative-path".to_string(), "/missing".to_string()],
+        )
+        .await
+        .expect("sftp directory sizes");
+        assert!(dir_sizes[0].size.unwrap_or(0) > 0);
+        assert!(dir_sizes[1].size.is_none());
+        assert!(dir_sizes[2].size.is_none());
+
+        let (parallel_a, parallel_b) = tokio::join!(
+            pool.exec_command(&server_id, "hostname", 5),
+            pool.exec_command(&server_id, "whoami", 5),
+        );
+        assert_eq!(parallel_a.expect("parallel hostname").stdout.trim(), "demo-ubuntu-sg01");
+        assert_eq!(parallel_b.expect("parallel whoami").stdout.trim(), "root");
 
         let filename = format!("Hostdeck hồ sơ {}.txt", uuid::Uuid::new_v4());
         let source = std::env::temp_dir().join(&filename);
@@ -928,6 +970,324 @@ mod integration_tests {
 
         let pruned = db.prune_old_metrics(0).expect("prune metrics");
         assert!(pruned >= 1);
+
+        // 14. Tmux Session Manager E2E
+        let tmux_before = modules::tmux::overview(&pool, &server_id)
+            .await
+            .expect("tmux overview");
+        assert!(tmux_before.installed);
+        assert_eq!(tmux_before.version.as_deref(), Some("tmux 3.4"));
+        assert!(tmux_before.sessions.iter().any(|s| s.name == "web-app"));
+
+        modules::tmux::create_session(&pool, &server_id, "e2e-tmux", Some("/opt"))
+            .await
+            .expect("create tmux session");
+        let tmux_created = modules::tmux::overview(&pool, &server_id)
+            .await
+            .expect("tmux overview after create");
+        let created = tmux_created
+            .sessions
+            .iter()
+            .find(|s| s.name == "e2e-tmux")
+            .expect("created tmux session");
+        let pane_id = created.windows[0].panes[0].id.clone();
+
+        modules::tmux::rename_session(&pool, &server_id, &created.id, "e2e-renamed")
+            .await
+            .expect("rename tmux session");
+        modules::tmux::send_keys(
+            &pool,
+            &server_id,
+            &pane_id,
+            "echo hostdeck-tmux\nLINE_TWO",
+            true,
+        )
+        .await
+        .expect("send tmux keys");
+        modules::tmux::send_key(&pool, &server_id, &pane_id, "ctrl_c")
+            .await
+            .expect("send tmux special key");
+        let captured = modules::tmux::capture_pane(&pool, &server_id, &pane_id, 50)
+            .await
+            .expect("capture tmux pane");
+        assert!(captured.contains("echo hostdeck-tmux"));
+        assert!(captured.contains("LINE_TWO"));
+
+        modules::tmux::split_pane(&pool, &server_id, &pane_id, "horizontal")
+            .await
+            .expect("split tmux pane");
+        let tmux_split = modules::tmux::overview(&pool, &server_id)
+            .await
+            .expect("tmux overview after split");
+        let split_session = tmux_split
+            .sessions
+            .iter()
+            .find(|session| session.id == created.id)
+            .expect("session after split");
+        assert_eq!(split_session.windows[0].panes.len(), 2);
+        let extra_pane = split_session.windows[0]
+            .panes
+            .iter()
+            .find(|pane| pane.id != pane_id)
+            .expect("new split pane")
+            .id
+            .clone();
+        modules::tmux::select_pane(&pool, &server_id, &extra_pane)
+            .await
+            .expect("select tmux pane");
+        modules::tmux::kill_pane(&pool, &server_id, &extra_pane)
+            .await
+            .expect("kill tmux pane");
+
+        modules::tmux::new_window(
+            &pool,
+            &server_id,
+            &created.id,
+            Some("e2e-window"),
+            Some("/opt"),
+        )
+        .await
+        .expect("new tmux window");
+        let tmux_window = modules::tmux::overview(&pool, &server_id)
+            .await
+            .expect("tmux overview after new window");
+        let window_id = tmux_window
+            .sessions
+            .iter()
+            .find(|session| session.id == created.id)
+            .and_then(|session| session.windows.iter().find(|w| w.name == "e2e-window"))
+            .expect("created tmux window")
+            .id
+            .clone();
+        modules::tmux::rename_window(&pool, &server_id, &window_id, "renamed window")
+            .await
+            .expect("rename tmux window");
+        modules::tmux::select_window(&pool, &server_id, &window_id)
+            .await
+            .expect("select tmux window");
+        modules::tmux::kill_window(&pool, &server_id, &window_id)
+            .await
+            .expect("kill tmux window");
+
+        let attach_cmd = modules::tmux::attach_command(&created.id).unwrap();
+        let attach_out = pool
+            .exec_command(&server_id, &attach_cmd, 10)
+            .await
+            .expect("tmux attach command");
+        assert_eq!(attach_out.exit_code, 0);
+        assert!(attach_out.stdout.contains("Attached"));
+
+        modules::tmux::kill_session(&pool, &server_id, &created.id)
+            .await
+            .expect("kill tmux session");
+        let tmux_after = modules::tmux::overview(&pool, &server_id)
+            .await
+            .expect("tmux overview after kill");
+        assert!(!tmux_after.sessions.iter().any(|s| s.id == created.id));
+
+        // 15. Env Manager E2E
+        let env_scan = modules::env_manager::scan_projects(&pool, &server_id)
+            .await
+            .expect("env scan");
+        assert!(env_scan.roots.contains(&"/opt".to_string()));
+        assert!(env_scan.scanned_at > 0);
+        assert!(!env_scan.projects.is_empty());
+
+        let demo_project = env_scan
+            .projects
+            .iter()
+            .find(|p| p.path == "/opt/nodepilot-demo")
+            .expect("demo project discovered");
+        assert_eq!(demo_project.name, "nodepilot-demo");
+        assert!(demo_project.types.contains(&"docker".to_string()));
+        assert!(demo_project.env_files.iter().any(|f| f.name == ".env"));
+
+        let shop_project = env_scan
+            .projects
+            .iter()
+            .find(|p| p.path == "/var/www/shop")
+            .expect("shop project discovered");
+        assert!(shop_project.types.contains(&"node".to_string()));
+        assert!(shop_project.types.contains(&"docker".to_string()));
+        assert_eq!(shop_project.env_files[0].name, ".env");
+        assert!(shop_project
+            .env_files
+            .iter()
+            .any(|f| f.name == ".env.example" && f.is_example));
+
+        let spaced_project = env_scan
+            .projects
+            .iter()
+            .find(|p| p.path == "/srv/analytics api")
+            .expect("project path with space discovered");
+        assert!(spaced_project.types.contains(&"python".to_string()));
+
+        let env_path = "/opt/nodepilot-demo/.env";
+        let env_before = modules::env_manager::read_env_file(&pool, &server_id, env_path)
+            .await
+            .expect("env read");
+        assert_eq!(env_before.path, env_path);
+        assert_eq!(env_before.hash, crate::vault::sha256_hex(&env_before.content));
+        assert!(env_before
+            .entries
+            .iter()
+            .any(|e| e.key == "NODE_ENV" && e.value == "production"));
+        assert!(env_before
+            .entries
+            .iter()
+            .any(|e| e.key == "DATABASE_URL"));
+
+        let env_updated = format!("{}FEATURE_FLAG=enabled\n", env_before.content);
+        let (saved, backup_id) = modules::env_manager::save_env_file(
+            &pool,
+            &db,
+            &server_id,
+            env_path,
+            &env_updated,
+            &env_before.hash,
+        )
+        .await
+        .expect("env save with matching hash");
+        assert_ne!(saved.hash, env_before.hash);
+        assert_eq!(saved.hash, crate::vault::sha256_hex(&env_updated));
+        assert!(saved
+            .entries
+            .iter()
+            .any(|e| e.key == "FEATURE_FLAG" && e.value == "enabled"));
+        let backup_id = backup_id.expect("env save created Time Machine backup");
+        let backup = db.get_config_backup(&backup_id).expect("env backup stored");
+        assert_eq!(backup.content, env_before.content);
+        assert_eq!(backup.note, "Env manager edit");
+        assert_eq!(backup.remote_path, env_path);
+        assert_eq!(
+            modules::env_manager::read_env_file(&pool, &server_id, env_path)
+                .await
+                .expect("env reread")
+                .content,
+            env_updated
+        );
+
+        let stale = modules::env_manager::save_env_file(
+            &pool,
+            &db,
+            &server_id,
+            env_path,
+            "NODE_ENV=staging\n",
+            &env_before.hash,
+        )
+        .await;
+        assert!(stale.is_err(), "stale hash must fail");
+        let stale_msg = stale.err().unwrap().to_string().to_lowercase();
+        assert!(stale_msg.contains("changed on the server") && stale_msg.contains("reload"));
+        assert_eq!(
+            modules::env_manager::read_env_file(&pool, &server_id, env_path)
+                .await
+                .expect("env reread after conflict")
+                .content,
+            env_updated,
+            "stale save must not overwrite the file"
+        );
+        let backups_after_conflict = db
+            .list_config_backups(&server_id, Some(env_path))
+            .expect("list env backups");
+        assert_eq!(backups_after_conflict.len(), 1);
+
+        assert!(modules::env_manager::read_env_file(&pool, &server_id, "/etc/nginx/nginx.conf")
+            .await
+            .is_err());
+        assert!(modules::env_manager::read_env_file(&pool, &server_id, "/opt/nodepilot-demo/../.env")
+            .await
+            .is_err());
+        assert!(modules::env_manager::save_env_file(
+            &pool,
+            &db,
+            &server_id,
+            "/opt/nodepilot-demo/notes.txt",
+            "x",
+            "hash",
+        )
+        .await
+        .is_err());
+
+        // Env Manager: create, rename, delete, and key search
+        let staging_path = "/var/www/shop/.env.staging";
+        let created = modules::env_manager::create_env_file(
+            &pool,
+            &db,
+            &server_id,
+            staging_path,
+            "STAGING_ONLY=1\nEMPTY_FLAG=\n",
+        )
+        .await
+        .expect("create env file");
+        assert_eq!(created.path, staging_path);
+        assert_eq!(created.entries.len(), 2);
+        assert!(sftp::path_exists(&pool, &server_id, staging_path)
+            .await
+            .expect("path exists after create"));
+        assert!(modules::env_manager::create_env_file(
+            &pool,
+            &db,
+            &server_id,
+            staging_path,
+            "DUP=1\n",
+        )
+        .await
+        .is_err());
+
+        let renamed_path = "/var/www/shop/.env.staging2";
+        let renamed = modules::env_manager::rename_env_file(
+            &pool,
+            &db,
+            &server_id,
+            staging_path,
+            renamed_path,
+        )
+        .await
+        .expect("rename env file");
+        assert_eq!(renamed.path, renamed_path);
+        assert_eq!(renamed.entries.len(), 2);
+        assert!(!sftp::path_exists(&pool, &server_id, staging_path)
+            .await
+            .expect("old path removed"));
+        assert!(modules::env_manager::rename_env_file(
+            &pool,
+            &db,
+            &server_id,
+            renamed_path,
+            "/var/www/shop/.env",
+        )
+        .await
+        .is_err());
+
+        let search = modules::env_manager::search_keys(&pool, &server_id, "database_url")
+            .await
+            .expect("search env keys");
+        assert!(!search.truncated);
+        assert!(search
+            .matches
+            .iter()
+            .any(|m| m.project_path == "/opt/nodepilot-demo" && m.key == "DATABASE_URL"));
+        assert!(search
+            .matches
+            .iter()
+            .any(|m| m.project_path == "/var/www/shop" && m.key == "DATABASE_URL"));
+        let empty_search = modules::env_manager::search_keys(&pool, &server_id, "   ")
+            .await
+            .expect("empty search");
+        assert!(empty_search.matches.is_empty());
+
+        modules::env_manager::delete_env_file(&pool, &db, &server_id, renamed_path)
+            .await
+            .expect("delete env file");
+        assert!(!sftp::path_exists(&pool, &server_id, renamed_path)
+            .await
+            .expect("deleted env file removed"));
+        let delete_backups = db
+            .list_config_backups(&server_id, Some(renamed_path))
+            .expect("list delete backup");
+        assert_eq!(delete_backups.len(), 1);
+        assert_eq!(delete_backups[0].note, "Env manager delete");
 
         // Cleanup
         pool.disconnect_all().await;

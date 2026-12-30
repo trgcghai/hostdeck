@@ -6,6 +6,7 @@ pub mod backup;
 pub mod cloudflare;
 pub mod diagnostics;
 pub mod docker;
+pub mod env_manager;
 pub mod podman;
 pub mod fleet_ops;
 pub mod maintenance;
@@ -17,6 +18,7 @@ pub mod proxy;
 pub mod security;
 pub mod ssh_import;
 pub mod systemd;
+pub mod tmux;
 pub mod vault_ops;
 
 use crate::error::{AppError, AppResult};

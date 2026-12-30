@@ -27,6 +27,8 @@ import {
   Settings,
   ArrowLeftRight,
   Info,
+  SquareTerminal,
+  FileKey2,
 } from "lucide-react";
 import { useAppStore } from "../../stores/appStore";
 import { useT } from "../../lib/i18n";
@@ -53,7 +55,9 @@ const PRIMARY_ITEMS: NavItem[] = [
 ];
 
 const EXTRA_TOOLS: NavItem[] = [
+  { id: "env", key: "sec.env", icon: FileKey2 },
   { id: "services", key: "sec.services", icon: Activity },
+  { id: "tmux", key: "sec.tmux", icon: SquareTerminal },
   { id: "ports", key: "sec.ports", icon: ArrowLeftRight },
   { id: "backups", key: "sec.backups", icon: Database },
   { id: "maintenance", key: "sec.maintenance", icon: Clock },

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant};
 
-use russh::client::{self, AuthResult, Handle};
+use russh::client::{self, AuthResult, Handle, Msg};
 use russh::keys::{decode_secret_key, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{ChannelMsg, Disconnect};
 use tokio::sync::Mutex;
@@ -478,8 +478,22 @@ impl SshPool {
         timeout_secs: u64,
     ) -> AppResult<ExecCommandOutput> {
         let handle_arc = self.get_handle(server_id).await?;
-        let mut handle = handle_arc.lock().await;
-        exec_on_handle(&mut handle, command, timeout_secs).await
+        // Open and start the channel while holding the SSH handle, then release
+        // it so other commands (metrics, tmux sizes, terminals) can run in
+        // parallel while this command streams its output.
+        let channel = {
+            let handle = handle_arc.lock().await;
+            let channel = handle
+                .channel_open_session()
+                .await
+                .map_err(|e| AppError::Ssh(format!("Failed to open exec channel: {e}")))?;
+            channel
+                .exec(true, command)
+                .await
+                .map_err(|e| AppError::Ssh(format!("Exec request failed: {e}")))?;
+            channel
+        };
+        read_exec_channel(channel, timeout_secs).await
     }
 }
 
@@ -519,7 +533,7 @@ pub async fn exec_on_handle(
     command: &str,
     timeout_secs: u64,
 ) -> AppResult<ExecCommandOutput> {
-    let mut channel = handle
+    let channel = handle
         .channel_open_session()
         .await
         .map_err(|e| AppError::Ssh(format!("Failed to open exec channel: {e}")))?;
@@ -529,6 +543,13 @@ pub async fn exec_on_handle(
         .await
         .map_err(|e| AppError::Ssh(format!("Exec request failed: {e}")))?;
 
+    read_exec_channel(channel, timeout_secs).await
+}
+
+async fn read_exec_channel(
+    mut channel: russh::Channel<Msg>,
+    timeout_secs: u64,
+) -> AppResult<ExecCommandOutput> {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
     let mut exit_code: u32 = 0;

@@ -25,8 +25,12 @@ import type {
   DemoVpsStatus,
   DeployComposeInput,
   DiagnosticOutput,
+  DirSizeEntry,
   DiskUsageEntry,
   DockerOverview,
+  EnvFileContent,
+  EnvScanResult,
+  EnvSearchResult,
   Fail2BanStatus,
   FirewallActionResult,
   ListeningPort,
@@ -52,6 +56,7 @@ import type {
   StorageStats,
   SystemMaintenanceInfo,
   SystemdService,
+  TmuxOverview,
   UfwStatus,
   UploadPathResult,
   UpsertAlertChannelInput,
@@ -132,6 +137,8 @@ export const api = {
   // SFTP File Manager & Config Time-Machine
   sftpListDir: (serverId: string, path: string) =>
     invoke<SftpEntry[]>("sftp_list_dir", { serverId, path }),
+  sftpDirSizes: (serverId: string, paths: string[]) =>
+    invoke<DirSizeEntry[]>("sftp_dir_sizes", { serverId, paths }),
   sftpReadFile: (serverId: string, path: string) =>
     invoke<string>("sftp_read_file", { serverId, path }),
   sftpReadFileBase64: (serverId: string, path: string) =>
@@ -162,6 +169,32 @@ export const api = {
     invoke<UploadPathResult>("sftp_upload_path", { serverId, localPath, remoteDir }),
   sftpDownloadFile: (serverId: string, remotePath: string, localPath: string) =>
     invoke<number>("sftp_download_file", { serverId, remotePath, localPath }),
+
+  // Env Manager
+  envScanProjects: (serverId: string) =>
+    invoke<EnvScanResult>("env_scan_projects", { serverId }),
+  envReadFile: (serverId: string, path: string) =>
+    invoke<EnvFileContent>("env_read_file", { serverId, path }),
+  envSaveFile: (
+    serverId: string,
+    path: string,
+    content: string,
+    expectedHash: string
+  ) =>
+    invoke<EnvFileContent>("env_save_file", {
+      serverId,
+      path,
+      content,
+      expectedHash,
+    }),
+  envCreateFile: (serverId: string, path: string, content: string) =>
+    invoke<EnvFileContent>("env_create_file", { serverId, path, content }),
+  envRenameFile: (serverId: string, oldPath: string, newPath: string) =>
+    invoke<EnvFileContent>("env_rename_file", { serverId, oldPath, newPath }),
+  envDeleteFile: (serverId: string, path: string) =>
+    invoke<void>("env_delete_file", { serverId, path }),
+  envSearchKeys: (serverId: string, query: string) =>
+    invoke<EnvSearchResult>("env_search_keys", { serverId, query }),
 
   listConfigBackups: (serverId: string, remotePath?: string | null) =>
     invoke<ConfigBackupRecord[]>("list_config_backups", {
@@ -529,6 +562,75 @@ export const api = {
   pm2GetLogs: (serverId: string, target: string, lines = 100) =>
     invoke<string>("pm2_get_logs", { serverId, target, lines }),
 
+  // Tmux Session Manager
+  tmuxOverview: (serverId: string) =>
+    invoke<TmuxOverview>("tmux_overview", { serverId }),
+  tmuxCreateSession: (serverId: string, name: string, startDir?: string | null) =>
+    invoke<string>("tmux_create_session", {
+      serverId,
+      name,
+      startDir: startDir ?? null,
+    }),
+  tmuxRenameSession: (serverId: string, sessionId: string, newName: string) =>
+    invoke<string>("tmux_rename_session", { serverId, sessionId, newName }),
+  tmuxKillSession: (serverId: string, sessionId: string) =>
+    invoke<string>("tmux_kill_session", { serverId, sessionId }),
+  tmuxNewWindow: (
+    serverId: string,
+    sessionId: string,
+    name?: string | null,
+    startDir?: string | null
+  ) =>
+    invoke<string>("tmux_new_window", {
+      serverId,
+      sessionId,
+      name: name ?? null,
+      startDir: startDir ?? null,
+    }),
+  tmuxRenameWindow: (serverId: string, windowId: string, name: string) =>
+    invoke<string>("tmux_rename_window", { serverId, windowId, name }),
+  tmuxKillWindow: (serverId: string, windowId: string) =>
+    invoke<string>("tmux_kill_window", { serverId, windowId }),
+  tmuxSplitPane: (
+    serverId: string,
+    paneId: string,
+    direction: "horizontal" | "vertical"
+  ) => invoke<string>("tmux_split_pane", { serverId, paneId, direction }),
+  tmuxKillPane: (serverId: string, paneId: string) =>
+    invoke<string>("tmux_kill_pane", { serverId, paneId }),
+  tmuxSelectWindow: (serverId: string, windowId: string) =>
+    invoke<string>("tmux_select_window", { serverId, windowId }),
+  tmuxSelectPane: (serverId: string, paneId: string) =>
+    invoke<string>("tmux_select_pane", { serverId, paneId }),
+  tmuxSendKey: (serverId: string, paneId: string, key: string) =>
+    invoke<string>("tmux_send_key", { serverId, paneId, key }),
+  tmuxCapturePane: (serverId: string, paneId: string, lines = 200) =>
+    invoke<string>("tmux_capture_pane", { serverId, paneId, lines }),
+  tmuxSendKeys: (
+    serverId: string,
+    paneId: string,
+    text: string,
+    enter = true
+  ) => invoke<string>("tmux_send_keys", { serverId, paneId, text, enter }),
+  tmuxAttach: (
+    serverId: string,
+    sessionId: string,
+    opts?: {
+      cols?: number;
+      rows?: number;
+      windowId?: string | null;
+      paneId?: string | null;
+    }
+  ) =>
+    invoke<string>("tmux_attach", {
+      serverId,
+      sessionId,
+      cols: opts?.cols ?? 120,
+      rows: opts?.rows ?? 34,
+      windowId: opts?.windowId ?? null,
+      paneId: opts?.paneId ?? null,
+    }),
+
   // SSH Local Port Forwarding
   tunnelList: (serverId?: string | null) =>
     invoke<SshTunnelInfo[]>("tunnel_list", { serverId: serverId ?? null }),
@@ -573,6 +675,8 @@ export const api = {
   localListDrives: () => invoke<string[]>("local_list_drives"),
   localListDir: (path?: string | null) =>
     invoke<LocalDirListing>("local_list_dir", { path: path ?? null }),
+  localDirSizes: (paths: string[]) =>
+    invoke<DirSizeEntry[]>("local_dir_sizes", { paths }),
   localReadFile: (path: string) =>
     invoke<string>("local_read_file", { path }),
   localWriteFile: (path: string, content: string) =>

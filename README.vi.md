@@ -34,10 +34,19 @@
 
 ### SFTP 2 khung, Sửa tệp trực tiếp & Time Machine
 - Duyệt song song thư mục máy Windows và VPS, kéo thả file hoặc cả thư mục từ Explorer để tải lên, tải xuống, đổi quyền `chmod`, bật/tắt file ẩn.
+- Dung lượng thư mục được tính nền cho cả hai khung máy tính và VPS, giúp dễ dàng phát hiện thư mục chiếm nhiều ổ đĩa.
 - Bấm thẳng vào file cấu hình để sửa trực tiếp ngay trong app.
 - Tự động chụp snapshot bản cũ trước mỗi lần lưu để xem diff và khôi phục 1 bấm khi sửa lỗi.
 
 ![SFTP File Manager](docs/screenshots/03-sftp-files.png)
+
+### Quản lý `.env`
+- Quét `/var/www`, `/opt`, `/srv`, `/root`, `/home` và `/app` để tìm dự án (Node, Python, PHP, Go, Rust, Docker) cùng các tệp `.env*`, hiển thị tức thì từ bộ nhớ đệm và tự làm mới mỗi 60 giây khi trang đang hiển thị.
+- Liệt kê từng cặp khóa/giá trị kèm số dòng, tìm kiếm, che giá trị nhạy cảm với nút hiện từng dòng và sao chép giá trị, kèm cảnh báo phân tích (trùng khóa, dòng không hợp lệ).
+- Sửa thô bằng Monaco với xác nhận bỏ thay đổi chưa lưu, phát hiện xung đột theo hash kèm nút tải lại, tôn trọng chế độ chỉ đọc của Cài đặt → Tệp và tự động tạo bản sao Time Machine trước khi lưu.
+- Tạo tệp env trống hoặc sao chép từ tệp env có sẵn, đổi tên tệp và xóa kèm xác nhận sau khi lưu bản sao Time Machine.
+- So sánh các tệp env để thấy khóa trùng khớp, thiếu, thừa và giá trị trống; xem lịch sử bản chụp Time Machine với diff và khôi phục một bấm.
+- Tìm tên khóa trên tất cả dự án đã quét (chỉ vị trí—giá trị vẫn được ẩn), và nhắc khởi động lại dịch vụ sau khi lưu thay đổi.
 
 ### Docker & Docker Compose
 - Quản lý Containers (Start, Stop, Restart, Remove, CPU/RAM), Images (Pull, Remove, Prune), Volumes, Networks và Compose Stacks.
@@ -56,6 +65,14 @@
 - **Systemd & Logs**: Quản lý unit systemd, xem file cấu hình (`systemctl cat`), đọc và lọc `journalctl` theo mức độ và từ khóa.
 
 ![PM2 Manager](docs/screenshots/07-pm2.png)
+
+### Quản lý phiên Tmux
+- Tự nhận diện `tmux` trên VPS, liệt kê phiên, cửa sổ và khung kèm số client đang gắn và thời gian tạo/hoạt động tương đối.
+- Tạo, đổi tên hoặc kết thúc phiên; tạo, đổi tên hoặc đóng cửa sổ; chia hoặc đóng khung; chuyển cửa sổ hoặc khung đang hoạt động.
+- Gắn vào phiên hoặc nhấp đúp vào khung để mở tab Terminal đúng cửa sổ/khung đó; tách ra vẫn giữ phiên chạy trên VPS.
+- Xem trước nội dung khung trực tiếp (`capture-pane -e` có màu ANSI), tự làm mới mỗi 2,5 giây, có thể tạm dừng, lọc dòng, sao chép nội dung và cuộn xuống cuối.
+- Gửi văn bản hoặc lệnh nhiều dòng với lịch sử theo từng khung, kèm thanh phím nhanh (Esc, Ctrl+C, Ctrl+D, Tab, Backspace, các phím mũi tên, Enter).
+- Phiên hiển thị theo người dùng SSH và socket tmux mặc định; lỗi tmux hoặc lỗi quyền truy cập được hiển thị trực tiếp trên giao diện.
 
 ### Cổng mở & SSH Local Port Forwarding
 - Quét cổng TCP/UDP (`ss -tulpn`), phân biệt cổng mở ra `0.0.0.0` (Public) và `127.0.0.1` (Localhost), đối chiếu trực tiếp với UFW.
@@ -182,7 +199,7 @@ npm install
 # 2. Chạy chế độ dev
 npm run tauri:dev
 
-# 3. Chạy kiểm thử Rust (18 tests: Vault, SSH, PM2, MCP Server, Command Guard, E2E)
+# 3. Chạy kiểm thử Rust (40 tests: Vault, SSH, tmux, PM2, MCP Server, Command Guard, E2E)
 cd src-tauri
 cargo test
 

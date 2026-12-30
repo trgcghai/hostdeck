@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -9,12 +10,15 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
-use crate::models::{SftpEntry, WriteFileResult};
+use crate::models::{DirSizeEntry, SftpEntry, WriteFileResult};
+use crate::modules::shell_quote;
 use crate::modules::vault_ops::FileAccess;
 use crate::ssh::pool::SshPool;
 
 const MAX_EDITOR_FILE_BYTES: u64 = 5 * 1024 * 1024; // 5 MB text editor safety cap
 const MAX_PREVIEW_FILE_BYTES: u64 = 15 * 1024 * 1024; // 15 MB image preview cap
+const DIR_SIZE_BATCH: usize = 100;
+const DIR_SIZE_TIMEOUT_SECS: u64 = 30;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,6 +104,88 @@ pub async fn list_dir(pool: &SshPool, server_id: &str, path: &str) -> AppResult<
     });
 
     Ok(entries)
+}
+
+/// Calculates disk usage for remote directories with `du -sk` in batches.
+/// Sizes are returned in bytes; entries that cannot be measured are `None`.
+pub async fn remote_dir_sizes(
+    pool: &SshPool,
+    server_id: &str,
+    paths: &[String],
+) -> AppResult<Vec<DirSizeEntry>> {
+    let mut sizes: HashMap<String, Option<u64>> = HashMap::new();
+
+    for chunk in paths.chunks(DIR_SIZE_BATCH) {
+        let mut valid: Vec<&String> = Vec::new();
+        for path in chunk {
+            if is_valid_dir_size_path(path) {
+                valid.push(path);
+            } else {
+                sizes.insert(path.clone(), None);
+            }
+        }
+        if valid.is_empty() {
+            continue;
+        }
+
+        let args = valid
+            .iter()
+            .map(|path| shell_quote(path.as_str()))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let cmd = format!("du -sk -- {args}");
+        match pool
+            .exec_command(server_id, &cmd, DIR_SIZE_TIMEOUT_SECS)
+            .await
+        {
+            Ok(out) => {
+                let mut found: HashMap<String, u64> = HashMap::new();
+                for line in out.stdout.lines() {
+                    if let Some((kb, path)) = line.split_once('\t') {
+                        if let Ok(kb) = kb.trim().parse::<u64>() {
+                            found.insert(
+                                path.trim_end_matches('\r').to_string(),
+                                kb.saturating_mul(1024),
+                            );
+                        }
+                    }
+                }
+                for path in valid {
+                    let size = found.get(path).copied();
+                    sizes.insert(path.clone(), size);
+                }
+            }
+            Err(_) => {
+                for path in valid {
+                    sizes.insert(path.clone(), None);
+                }
+            }
+        }
+    }
+
+    Ok(paths
+        .iter()
+        .map(|path| DirSizeEntry {
+            path: path.clone(),
+            size: sizes.get(path).copied().flatten(),
+        })
+        .collect())
+}
+
+fn is_valid_dir_size_path(path: &str) -> bool {
+    path.starts_with('/')
+        && path.len() <= 4096
+        && !path.contains(|c| matches!(c, '\n' | '\r' | '\0'))
+}
+
+pub async fn path_exists(pool: &SshPool, server_id: &str, path: &str) -> AppResult<bool> {
+    let sftp = open_sftp_session(pool, server_id).await?;
+    let exists = sftp
+        .try_exists(path)
+        .await
+        .map_err(|e| AppError::Sftp(format!("Failed to check {path}: {e}")))?;
+    let _ = sftp.close().await;
+    Ok(exists)
 }
 
 pub async fn read_text_file(pool: &SshPool, server_id: &str, path: &str) -> AppResult<String> {
